@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:" />
+<title>Head Maker — Cursor Buddy</title>
+<style>
+  :root {
+    --bg: #0f1116; --panel: #161921; --panel2: #1c2029; --line: #272c38; --text: #e8ebf2; --muted: #8b93a3;
+    --accent: #7c9cff; --accent2: #a98bff; --good: #5fd39a; --danger: #ff6b7d; --r: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  .app { display: grid; grid-template-rows: auto 1fr; height: 100%; }
+
+  /* header + tabs */
+  header { display: flex; align-items: center; gap: 18px; padding: 14px 22px; border-bottom: 1px solid var(--line); background: #12151c; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .2px; }
+  .brand img { width: 26px; height: 26px; image-rendering: pixelated; }
+  .tabs { display: flex; gap: 4px; background: var(--panel); padding: 4px; border-radius: 12px; border: 1px solid var(--line); }
+  .tab { border: 0; background: transparent; padding: 7px 16px; border-radius: 9px; cursor: pointer; color: var(--muted); font-weight: 600; }
+  .tab.on { background: var(--panel2); color: var(--text); box-shadow: 0 1px 0 #ffffff10 inset, 0 2px 8px #0005; }
+  .aiswitch { margin-left: auto; display: flex; align-items: center; gap: 10px; cursor: pointer; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .aiswitch input { position: absolute; opacity: 0; width: 0; height: 0; }
+  .aiswitch .track { width: 36px; height: 20px; border-radius: 99px; background: var(--line); position: relative; transition: background .15s; flex: none; }
+  .aiswitch .knob { position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #cfd3dc; transition: transform .15s, background .15s; }
+  .aiswitch input:checked + .track { background: var(--accent); }
+  .aiswitch input:checked + .track .knob { transform: translateX(16px); background: #fff; }
+  .aiswitch input:focus-visible + .track { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .aiswitch .ailabel { display: flex; flex-direction: column; line-height: 1.15; color: var(--text); }
+  .aiswitch small { color: var(--muted); font-weight: 500; font-size: 11px; }
+  .sizer { margin-left: 18px; display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .sizer input { width: 140px; accent-color: var(--accent); }
+  .sizer b { color: var(--text); min-width: 38px; }
+  .hsize { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+  .hsize input { flex: 1; accent-color: var(--accent); }
+  .now { margin-left: 18px; color: var(--muted); font-size: 13px; display: flex; align-items: center; gap: 8px; }
+  .now b { color: var(--text); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); box-shadow: 0 0 10px var(--good); }
+
+  main { overflow: hidden; }
+  .view { height: 100%; overflow: auto; padding: 22px; display: none; }
+  .view.on { display: block; }
+
+  /* collection */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: flex; flex-direction: column; gap: 10px;
+    transition: border-color .15s, transform .15s; position: relative; }
+  .card:hover { border-color: #3a4255; transform: translateY(-2px); }
+  .card.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset, 0 8px 30px #7c9cff22; }
+  .thumb { height: 130px; display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #232838, #171a22); border-radius: 10px; overflow: visible; }
+  .badges { position: absolute; top: 10px; left: 10px; display: flex; gap: 6px; }
+  .badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: #ffffff14; color: var(--muted); }
+  .badge.act { background: var(--accent); color: #0d1020; }
+  .name { display: flex; align-items: center; gap: 6px; }
+  .name span { font-weight: 650; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .name input { flex: 1; min-width: 0; background: var(--panel2); border: 1px solid var(--accent); border-radius: 8px; padding: 4px 8px; }
+  .row { display: flex; gap: 6px; }
+  .btn { white-space: nowrap; border: 1px solid var(--line); background: var(--panel2); padding: 7px 12px; border-radius: 9px; cursor: pointer; font-weight: 600; font-size: 13px; }
+  .btn:hover { border-color: #3a4255; }
+  .btn.primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border: 0; color: #0d1020; }
+  .btn.ghost { background: transparent; }
+  .btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+  .btn.icon { padding: 6px 9px; }
+  .btn[disabled] { opacity: .45; cursor: default; }
+  .grow { flex: 1; }
+  .newcard { display: grid; place-items: center; text-align: center; color: var(--muted); cursor: pointer; border-style: dashed; min-height: 236px; }
+  .newcard .plus { font-size: 34px; line-height: 1; margin-bottom: 6px; color: var(--accent); }
+
+  /* create */
+  .create { display: grid; grid-template-columns: 360px 1fr; gap: 22px; height: 100%; }
+  .stagecol { display: flex; flex-direction: column; gap: 14px; }
+  .stage { height: 330px; border-radius: var(--r); border: 1px solid var(--line); display: grid; place-items: center; position: relative; overflow: hidden;
+    background: radial-gradient(circle at 50% 38%, #2a3044 0%, #181b24 60%, #12141a 100%); }
+  .stage .hint { position: absolute; bottom: 10px; width: 100%; text-align: center; color: var(--muted); font-size: 12px; }
+  .moods { display: flex; flex-wrap: wrap; gap: 6px; }
+  .moods .btn { font-size: 12px; padding: 5px 10px; }
+  .field { display: flex; flex-direction: column; gap: 6px; }
+  .field label { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .6px; }
+  .text { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; }
+  .text:focus { outline: none; border-color: var(--accent); }
+  .controls { overflow: auto; padding-right: 6px; display: flex; flex-direction: column; gap: 14px; }
+  .sec { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 14px 16px; display: flex; flex-direction: column; gap: 12px; }
+  .sec h3 { margin: 0; font-size: 13px; letter-spacing: .3px; display: flex; align-items: center; gap: 8px; }
+  .sec h3 small { color: var(--muted); font-weight: 500; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); background: var(--panel2); padding: 6px 11px; border-radius: 99px; cursor: pointer; font-size: 13px; }
+  .chip:hover { border-color: #3a4255; }
+  .chip.on { border-color: var(--accent); background: #7c9cff22; color: #cfd9ff; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+  .ctl { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; }
+  .ctl span { min-width: 70px; }
+  .ctl input[type=range] { flex: 1; accent-color: var(--accent); }
+  .ctl input[type=color] { width: 34px; height: 26px; border: 1px solid var(--line); border-radius: 7px; background: none; padding: 1px; cursor: pointer; }
+  .tog { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; color: var(--text); font-size: 13px; }
+  .tog input { accent-color: var(--accent); width: 16px; height: 16px; }
+  .drop { border: 1.5px dashed #3a4255; border-radius: 12px; padding: 16px; display: flex; gap: 14px; align-items: center; cursor: pointer; transition: .15s; }
+  .drop:hover, .drop.over { border-color: var(--accent); background: #7c9cff10; }
+  .drop img { width: 64px; height: 64px; object-fit: cover; border-radius: 10px; display: none; }
+  .drop.has img { display: block; }
+  .drop .t b { display: block; }
+  .drop .t small { color: var(--muted); }
+  .savebar { display: flex; gap: 8px; }
+  .toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--panel2); border: 1px solid var(--line);
+    padding: 10px 16px; border-radius: 10px; opacity: 0; transition: .25s; pointer-events: none; box-shadow: 0 10px 30px #0007; }
+  .toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .confirm { position: fixed; inset: 0; background: #0008; display: none; place-items: center; }
+  .confirm.on { display: grid; }
+  .confirm .box { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 20px; width: 340px; display: flex; flex-direction: column; gap: 14px; }
+  .bs-avatar { display: block; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand"><img src="icon.png" alt="" /> Head Maker</div>
+    <div class="tabs">
+      <button class="tab on" data-tab="collection">Collection</button>
+      <button class="tab" data-tab="create">Create / Upload</button>
+    </div>
+    <label class="aiswitch" title="Alt+Q to snip anything and ask about it. Off frees your GPU and stops the voice.">
+      <input type="checkbox" id="ai" role="switch" /><span class="track"><span class="knob"></span></span>
+      <span class="ailabel">AI helper <small id="aiState">Off</small></span>
+    </label>
+    <label class="sizer" title="Overall size of the buddy on your cursor">Size <input type="range" id="size" min="10" max="48" step="1" /> <b id="sizeVal">18px</b></label>
+    <div class="now"><span class="dot"></span> On your cursor: <b id="nowName">—</b></div>
+  </header>
+  <main>
+    <section class="view on" id="collection"><div class="grid" id="grid"></div></section>
+
+    <section class="view" id="create">
+      <div class="create">
+        <div class="stagecol">
+          <div class="stage" id="stage"><div id="preview"></div><div class="hint">Move your mouse over the preview — he follows it</div></div>
+          <div class="moods" id="moods">
+            <button class="btn" data-state="idle">Idle</button>
+            <button class="btn" data-state="happy">Happy</button>
+            <button class="btn" data-state="surprised">Surprised</button>
+            <button class="btn" data-state="curious">Curious</button>
+            <button class="btn" data-state="sleeping">Sleepy</button>
+            <button class="btn" data-gesture="spin">Spin</button>
+            <button class="btn" data-gesture="nod">Nod</button>
+          </div>
+          <div class="field"><label for="name">Name</label><input class="text" id="name" maxlength="40" placeholder="Name your head" /></div>
+          <div class="savebar">
+            <button class="btn primary grow" id="saveUse">Save &amp; put on cursor</button>
+            <button class="btn" id="save">Save</button>
+            <button class="btn ghost" id="reset" title="Start over">New</button>
+          </div>
+          <div id="editing" style="color:var(--muted);font-size:12px"></div>
+        </div>
+
+        <div class="controls" id="controls">
+          <div class="sec">
+            <h3>Start from an image <small>— a head picture works best</small></h3>
+            <label class="drop" id="drop">
+              <img id="dropImg" alt="" />
+              <div class="t"><b>Drop an image here, or click to choose</b><small>We pick the skin, hair / hat and eye colours from it. Tweak anything below.</small></div>
+              <input type="file" id="file" accept="image/*" hidden />
+            </label>
+          </div>
+          <div class="sec"><h3>Personality <small>— how it moves and reacts on your cursor</small></h3>
+            <div class="chips" data-key="personality"></div>
+          </div>
+          <div class="sec"><h3>Head</h3>
+            <div class="chips" data-key="shape"></div>
+            <div class="pair">
+              <div class="ctl"><span>Skin</span><input type="color" data-key="skin" /></div>
+              <div class="ctl"><span>Outline</span><input type="color" data-key="outline" /></div>
+              <div class="ctl" style="grid-column: span 2"><span>Outline width</span><input type="range" min="0" max="10" step="1" data-key="outlineWidth" /></div>
+            </div>
+          </div>
+          <div class="sec"><h3>Eyes</h3>
+            <div class="pair">
+              <div class="ctl"><span>Colour</span><input type="color" data-key="eyeColor" /></div>
+              <div class="ctl"><span>Size</span><input type="range" min="0.5" max="1.6" step="0.05" data-key="eyeSize" /></div>
+              <div class="ctl"><span>Tall / wide</span><input type="range" min="0.5" max="1.6" step="0.05" data-key="eyeHeight" /></div>
+              <div class="ctl"><span>Spacing</span><input type="range" min="0.6" max="1.5" step="0.05" data-key="eyeGap" /></div>
+              <div class="ctl" style="grid-column: span 2"><span>Height</span><input type="range" min="-0.2" max="0.3" step="0.01" data-key="eyeY" /></div>
+            </div>
+          </div>
+          <div class="sec"><h3>Eyebrows</h3>
+            <div class="chips" data-key="brows"></div>
+            <div class="ctl"><span>Colour</span><input type="color" data-key="browColor" /></div>
+          </div>
+          <div class="sec"><h3>Face</h3>
+            <div class="chips" data-key="mouth"></div>
+            <div class="row" style="gap:18px">
+              <label class="tog"><input type="checkbox" data-key="nose" /> Nose</label>
+              <label class="tog"><input type="checkbox" data-key="ears" /> Ears</label>
+              <label class="tog"><input type="checkbox" data-key="earrings" /> Earrings</label>
+              <label class="tog"><input type="checkbox" data-key="scar" /> Cheek scar</label>
+            </div>
+          </div>
+          <div class="sec"><h3>Hair <small>— under hats, only afro and long hair show</small></h3>
+            <div class="chips" data-key="hair"></div>
+            <div class="ctl"><span>Colour</span><input type="color" data-key="hairColor" /></div>
+          </div>
+          <div class="sec"><h3>Caps &amp; hats</h3>
+            <div class="chips" data-key="hat"></div>
+            <div class="pair">
+              <div class="ctl"><span>Main</span><input type="color" data-key="hatColor" /></div>
+              <div class="ctl"><span>Brim / trim</span><input type="color" data-key="hatAccent" /></div>
+            </div>
+          </div>
+          <div class="sec"><h3>Masks &amp; patterns <small>— spider web, mask eyes</small></h3>
+            <div class="chips" data-key="pattern"></div>
+            <div class="chips" data-key="maskEyes"></div>
+            <div class="ctl"><span>Lines / rims</span><input type="color" data-key="patternColor" /></div>
+          </div>
+          <div class="sec"><h3>Props</h3>
+            <div class="chips" data-key="prop"></div>
+          </div>
+          <div class="sec"><h3>Glasswear</h3>
+            <div class="chips" data-key="glasses"></div>
+            <div class="pair">
+              <div class="ctl"><span>Lenses</span><input type="color" data-key="lensColor" /></div>
+              <div class="ctl"><span>Frame / chrome</span><input type="color" data-key="frameColor" /></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<div class="toast" id="toast"></div>
+<div class="confirm" id="confirm"><div class="box"><div id="confirmText"></div>
+  <div class="row" style="justify-content:flex-end"><button class="btn ghost" id="cNo">Cancel</button><button class="btn danger" id="cYes">Delete</button></div></div></div>
+<script type="module" src="maker.js"></script>
+</body>
+</html>

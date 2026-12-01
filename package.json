@@ -1,0 +1,19 @@
+{
+  "name": "cursor-buddy",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A little head that hangs beside your cursor, everywhere in Windows.",
+  "main": "main.js",
+  "scripts": {
+    "vendor": "esbuild vendor-entry.js --bundle --format=esm --minify --outfile=vendor/avatar-web.js",
+    "start": "electron ."
+  },
+  "dependencies": {
+    "@bible-strong/avatar-web": "1.2.1",
+    "three": "^0.181.2"
+  },
+  "devDependencies": {
+    "electron": "^39.0.0",
+    "esbuild": "^0.25.0"
+  }
+}

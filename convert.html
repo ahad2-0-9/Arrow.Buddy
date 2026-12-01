@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:" />
+<title>Convert a file — Cursor Buddy</title>
+<style>
+  :root { --ink: #141a2e; --ink-2: #1d2541; --line: #2e3863; --text: #eef1ff; --muted: #9aa3c7; --grape: #7c5cff; --gum: #ff5fa2; --mint: #30d5c8; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--ink); color: var(--text); font: 14px/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; }
+  main { height: 100%; display: flex; flex-direction: column; padding: 22px 24px; gap: 16px; }
+  h1 { margin: 0; font: 600 20px/1.2 "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+  .lead { margin: 2px 0 0; color: var(--muted); }
+  .drop { flex: none; border: 2px dashed var(--line); border-radius: 16px; padding: 22px; display: flex; align-items: center; gap: 16px; cursor: pointer; transition: border-color .15s, background .15s; }
+  .drop:hover, .drop.over { border-color: var(--grape); background: rgba(124, 92, 255, .08); }
+  .drop:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
+  .badge { width: 54px; height: 54px; border-radius: 14px; display: grid; place-items: center; font-weight: 700; font-size: 13px;
+    background: linear-gradient(135deg, var(--grape), var(--gum)); color: #fff; flex: none; text-transform: lowercase; }
+  .drop b { display: block; font-size: 15px; word-break: break-all; }
+  .drop span { color: var(--muted); font-size: 13px; }
+  .formats h2, .opts h2 { margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); background: transparent; color: var(--text); padding: 7px 14px; border-radius: 99px; cursor: pointer; font: inherit; }
+  .chip:hover { border-color: var(--grape); }
+  .chip[aria-pressed="true"] { background: var(--grape); border-color: var(--grape); }
+  .chip:focus-visible, .go:focus-visible, .links button:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+  .opts label { display: flex; gap: 10px; align-items: flex-start; cursor: pointer; }
+  .opts input { accent-color: var(--grape); width: 17px; height: 17px; margin-top: 2px; }
+  .opts small { display: block; color: var(--muted); }
+  .bottom { margin-top: auto; display: flex; flex-direction: column; gap: 10px; }
+  .bar { height: 8px; border-radius: 99px; background: var(--ink-2); overflow: hidden; display: none; }
+  .bar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--grape), var(--gum), var(--mint)); transition: width .2s; }
+  .bar.busy i { animation: slide 1.2s infinite linear; width: 35%; }
+  @keyframes slide { from { transform: translateX(-100%) } to { transform: translateX(300%) } }
+  .go { border: 0; border-radius: 12px; padding: 12px; font: 600 15px/1 inherit; color: #fff; cursor: pointer; background: linear-gradient(135deg, var(--grape), var(--gum)); }
+  .go[disabled] { opacity: .45; cursor: default; }
+  .status { min-height: 21px; color: var(--muted); }
+  .status.ok { color: var(--mint); } .status.err { color: #ffb3c9; }
+  .links { display: none; gap: 8px; } .links.on { display: flex; }
+  .links button { border: 1px solid var(--line); background: var(--ink-2); color: var(--text); border-radius: 10px; padding: 8px 12px; font: inherit; cursor: pointer; }
+  [hidden] { display: none !important; }
+  @media (prefers-reduced-motion: reduce) { .bar.busy i { animation: none; width: 100% } }
+</style>
+</head>
+<body>
+<main>
+  <div><h1>Convert a file</h1><p class="lead">Your copy keeps the original's quality, size and layout wherever the new format allows.</p></div>
+  <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose a file to convert">
+    <div class="badge" id="badge">file</div>
+    <div><b id="fname">Drop a file here, or click to choose one</b><span id="fdesc">Photos, videos, audio, documents, slides, spreadsheets and PDFs</span></div>
+  </div>
+  <section class="formats" id="formats" hidden><h2 id="toLabel">Convert to</h2><div class="chips" id="chips"></div></section>
+  <section class="opts" id="opts" hidden>
+    <label><input type="checkbox" id="keep" checked /><span>Keep original quality<small>Off makes a smaller file instead</small></span></label>
+  </section>
+  <div class="bottom">
+    <div class="bar" id="bar"><i id="fill"></i></div>
+    <div class="status" id="status" role="status"></div>
+    <div class="links" id="links"><button id="show">Show in folder</button><button id="open">Open it</button></div>
+    <button class="go" id="go" disabled>Convert</button>
+  </div>
+</main>
+<script src="convert.js"></script>
+</body>
+</html>
