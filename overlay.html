@@ -64,15 +64,100 @@
   .thinking i { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); animation: fade 1s infinite ease-in-out; }
   .thinking i:nth-child(2) { animation-delay: .15s } .thinking i:nth-child(3) { animation-delay: .3s }
   @keyframes fade { 0%, 100% { opacity: .25 } 50% { opacity: 1 } }
-  .ask { display: flex; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
-  .ask textarea { flex: 1; resize: none; overflow-y: auto; scrollbar-width: none; height: 38px; max-height: 120px; background: var(--bg-2);
-    border: 1px solid transparent; border-radius: 8px; color: var(--text); padding: 8px 10px; font: inherit; outline: none; }
-  .ask textarea:focus { border-color: var(--accent); }
-  .send { border: 0; border-radius: 8px; padding: 0 14px; font: 600 13px/1 inherit; color: var(--on-accent); background: var(--accent); cursor: pointer; }
+  /* the composer: one rounded field with the send button inside, glows in the buddy's colour when focused */
+  .ask { padding: 10px 12px 4px; border-top: 1px solid var(--line); }
+  .composer { position: relative; display: flex; align-items: flex-end; gap: 6px; padding: 6px 6px 6px 14px; background: var(--bg-2);
+    border: 1.5px solid var(--line); border-radius: calc(var(--r) + 2px); transition: border-color .18s, box-shadow .18s, background .18s; }
+  .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent); }
+  .composer textarea { flex: 1; resize: none; overflow-y: auto; scrollbar-width: none; height: 36px; max-height: 140px; background: none;
+    border: 0; color: var(--text); padding: 8px 0; font: 14px/20px inherit; font-family: inherit; outline: none; transition: height .12s ease; }
+  .composer textarea::placeholder { color: var(--muted); opacity: .85; }
+  .send { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 36px; border: 0; border-radius: var(--r); padding: 0 12px 0 10px;
+    font: 600 13px/1 "Segoe UI", system-ui, sans-serif; color: var(--on-accent); background: var(--accent); cursor: pointer;
+    transition: transform .12s ease, filter .15s, opacity .15s; }
+  .send svg { width: 16px; height: 16px; }
+  .send:hover:not([disabled]) { filter: brightness(1.08); transform: translateY(-1px); }
+  .send:active:not([disabled]) { transform: scale(.95); }
   .send[disabled] { opacity: .45; cursor: default; }
+  .keys { display: flex; justify-content: space-between; color: var(--muted); font-size: 11px; padding: 5px 4px 0; opacity: .8; }
+  .keys kbd { font: inherit; padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; }
+
+  /* shaped panels (snip.js draws the outline to the panel's size): cloud = a cloud, claude = a speech bubble */
+  .shape { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; display: none; z-index: 0; }
+  .panel > :not(.shape) { position: relative; z-index: 1; }
+  .shape path, .shape circle { fill: var(--bg); stroke: var(--line); stroke-width: 2; stroke-linejoin: round; }
+  .shape circle { display: none; }
+  #snip[data-p="cloud"] .shape, #snip[data-p="claude"] .shape { display: block; }
+  #snip[data-p="cloud"] .shape circle { display: block; }
+  #snip[data-p="cloud"] .panel, #snip[data-p="claude"] .panel { background: transparent; border-color: transparent; }
+  #snip[data-p="cloud"] .panel { box-shadow: none; filter: drop-shadow(0 16px 26px rgba(40, 60, 120, .38)); padding: 18px 16px 12px; }
+  #snip[data-p="cloud"] .chip { border-radius: 999px; background: #fff; }
+  #snip[data-p="cloud"] .composer { border-radius: 999px; background: #fff; }
+  #snip[data-p="cloud"] .send { border-radius: 999px; }
+  #snip[data-p="claude"] .panel { box-shadow: none; filter: drop-shadow(0 12px 24px rgba(0, 0, 0, .45)); }
+  #snip[data-p="claude"] .chip { border-radius: 8px; border-style: dashed; }
+
+  /* ---- iced out (My Head, who already wears diamond earrings): a diamond tennis-chain border, twinkling stones,
+     a faceted diamond button and a platinum shimmer on the title ---- */
+  #chainA, #chainB, .gems { display: none; }
+  #snip[data-look="iced"] { --bg: #111217; --bg-2: #1b1d24; --line: #3a4150; --muted: #a9b3c4; }
+  #snip[data-look="iced"] .shape { display: block; }
+  #snip[data-look="iced"] .panel { background: transparent; border-color: transparent;
+    box-shadow: 0 16px 40px rgba(0, 0, 0, .55), 0 0 30px rgba(170, 210, 255, .16); border-radius: 18px; padding: 8px 10px 8px; width: 416px; }
+  #snip[data-look="iced"] #chainA { display: block; fill: none; stroke: url(#ice); stroke-width: 8; stroke-linecap: round; stroke-dasharray: 0 11; }
+  #snip[data-look="iced"] #chainB { display: block; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-dasharray: 0 11;
+    transform: translate(-1.3px, -1.3px); opacity: .85; }
+  #snip[data-look="iced"] .gems { display: block; position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+  .gems i { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; opacity: 0;
+    background: radial-gradient(circle, #fff 0 18%, transparent 20%),
+      conic-gradient(from 0deg, transparent 0 40deg, #fff 45deg, transparent 50deg 130deg, #fff 135deg, transparent 140deg 220deg, #fff 225deg, transparent 230deg 310deg, #fff 315deg, transparent 320deg);
+    filter: drop-shadow(0 0 4px #fff) drop-shadow(0 0 8px #bfe0ff); animation: twinkle 2.4s ease-in-out infinite; }
+  @keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(.2) rotate(0deg) } 12% { opacity: 1; transform: scale(1) rotate(30deg) } 26% { opacity: 0; transform: scale(.3) rotate(60deg) } }
+  #snip[data-look="iced"] .head h1 { background: linear-gradient(100deg, #f6f9ff 0%, #c9d6ea 30%, #ffffff 45%, #ffe9a8 52%, #ffffff 60%, #c9d6ea 75%, #f6f9ff 100%);
+    background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: plat 3.2s linear infinite; letter-spacing: .3px; }
+  @keyframes plat { from { background-position: 100% 0 } to { background-position: -150% 0 } }
+  #snip[data-look="iced"] .chip { border-color: rgba(215, 230, 255, .35); background: linear-gradient(#1c1f27, #15171d); }
+  #snip[data-look="iced"] .chip:hover { border-color: #e9f1ff; box-shadow: 0 0 10px rgba(200, 225, 255, .35); }
+  #snip[data-look="iced"] .composer { border-color: #4a5366; background: #16181f; }
+  #snip[data-look="iced"] .composer:focus-within { border-color: #e9f1ff; box-shadow: 0 0 0 4px rgba(200, 225, 255, .14), 0 0 18px rgba(200, 225, 255, .25); }
+  #snip[data-look="iced"] .send { position: relative; overflow: hidden; color: #14161c;
+    background: conic-gradient(from 30deg at 50% 50%, #f7faff, #b8c5d8, #ffffff, #9eb0c7, #eef4ff, #c3cfe0, #ffffff, #a9b9cf, #f7faff);
+    box-shadow: 0 0 0 1px #fff inset, 0 0 14px rgba(210, 230, 255, .55); }
+  #snip[data-look="iced"] .send::after { content: ''; position: absolute; inset: -40% auto -40% -60%; width: 40%; transform: rotate(20deg);
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .95), transparent); animation: sweep 2.2s ease-in-out infinite; }
+  @keyframes sweep { 0%, 55% { left: -60% } 100% { left: 130% } }
+  #snip[data-look="iced"] .voice input { accent-color: #dfeaff; }
+  #snip[data-look="iced"] .foot { padding: 0 16px 10px 4px; gap: 0; }
+  #snip[data-look="iced"] .foot button, #snip[data-look="iced"] .voice { padding: 4px 5px; }
+  @media (prefers-reduced-motion: reduce) { .gems i, #snip[data-look="iced"] .head h1, #snip[data-look="iced"] .send::after { animation: none } }
+
+  /* the character intro layer (reveal.js), drawn above the panel */
+  #reveal { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
+  .rv { position: absolute; will-change: transform, opacity; }
+
+  /* ---- each character's own panel ---- */
+  #snip { --r: 10px; }
+  .panel { border-radius: calc(var(--r) + 4px); }
+  #snip[data-p="cloud"]  { --bg: #f5f8ff; --bg-2: #e8eefc; --line: #d2dbf0; --text: #1f2a44; --muted: #64708c; --r: 18px; }
+  #snip[data-p="cloud"] .panel { box-shadow: 0 14px 40px rgba(40, 60, 120, .35); }
+  #snip[data-p="cloud"] .hint, #snip[data-p="cloud"] .size { background: #1f2a44; color: #dfe6f8; border-color: #1f2a44; }
+  #snip[data-p="joker"]  { --bg: #1e1428; --bg-2: #2a1d38; --line: #45305e; --muted: #b4a3c9; --r: 8px; }
+  #snip[data-p="joker"] .head h1 { font-style: italic; }
+  #snip[data-p="batman"] { --bg: #0c0d11; --bg-2: #17191f; --line: #262932; --muted: #8b909c; --r: 4px; }
+  #snip[data-p="batman"] .head h1 { letter-spacing: .5px; }
+  #snip[data-p="spider"] { --bg: #1b1220; --bg-2: #271a2c; --line: #5b2030; --muted: #c0a6b2; --r: 10px; }
+  #snip[data-p="spider"] .panel { background-image: repeating-radial-gradient(circle at 100% 0, transparent 0 22px, rgba(255,255,255,.035) 22px 23px); }
+  #snip[data-p="claude"] { --bg: #262320; --bg-2: #322e2a; --line: #443e37; --muted: #b0a596; --r: 12px; }
+  #snip[data-p="claude"] .head h1 { font-family: Georgia, "Times New Roman", serif; font-weight: 500; font-size: 16px; }
+  #snip[data-p="rocker"] { --bg: #151518; --bg-2: #202024; --line: #33333a; --r: 3px; }
+  #snip[data-p="rocker"] .panel { border: 2px solid var(--accent); }
+  #snip[data-p="rocker"] .head h1 { font-family: Impact, "Segoe UI Black", system-ui; font-weight: 400; text-transform: uppercase; letter-spacing: 1px; font-size: 18px; }
+  #snip[data-p="doom"]   { --bg: #23262b; --bg-2: #1a1c20; --line: #4a4f58; --muted: #9aa1ab; --r: 2px; }
+  #snip[data-p="doom"] .panel { background: linear-gradient(#2d3137, #1d1f23); box-shadow: inset 0 1px 0 #5b616b, 0 10px 30px rgba(0,0,0,.55); }
+  #snip[data-p="doom"] .head h1 { font-family: "Cascadia Code", Consolas, monospace; text-transform: uppercase; letter-spacing: 3px; }
   .foot { display: flex; gap: 2px; padding: 0 8px 8px; }
-  .foot button { white-space: nowrap; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; padding: 4px 8px; border-radius: 6px; cursor: pointer; }
-  .voice { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); font-size: 12px; padding: 4px 8px; cursor: pointer; white-space: nowrap; margin-right: auto; }
+  .foot button { white-space: nowrap; border: 0; background: none; color: var(--muted); font: inherit; font-size: 12px; padding: 4px 6px; border-radius: 6px; cursor: pointer; }
+  .voice { display: inline-flex; align-items: center; gap: 5px; color: var(--muted); font-size: 12px; padding: 4px 6px; cursor: pointer; white-space: nowrap; margin-right: auto; }
   .voice input { accent-color: var(--accent); width: 14px; height: 14px; margin: 0; }
   .foot button:hover { background: var(--bg-2); color: var(--text); }
   @media (prefers-reduced-motion: reduce) { .panel.pop { animation: none } .thinking i { animation: none; opacity: .8 } }
@@ -88,12 +173,26 @@
   <div id="snip">
   <svg id="snipfx" xmlns="http://www.w3.org/2000/svg">
     <path id="holePath" fill="rgba(0,0,0,.45)" fill-rule="evenodd"/>
+    <path id="edgeGlow" fill="none" stroke="var(--accent)" stroke-width="7" stroke-opacity=".22" stroke-linejoin="round"/>
     <path id="edge" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
   </svg>
   <div class="hint" id="hint">Drag over anything to ask about it. <b>Esc</b> to cancel</div>
   <div class="size" id="size"></div>
 
   <section class="panel" id="panel" aria-label="Ask about your snip">
+    <svg class="shape" aria-hidden="true">
+      <defs>
+        <!-- platinum with a bright band that sweeps round, for the iced-out chain -->
+        <linearGradient id="ice" gradientUnits="userSpaceOnUse" x1="-200" y1="0" x2="0" y2="200">
+          <stop offset="0" stop-color="#9fb0c6"/><stop offset=".42" stop-color="#e9f1ff"/><stop offset=".5" stop-color="#ffffff"/>
+          <stop offset=".58" stop-color="#e9f1ff"/><stop offset="1" stop-color="#9fb0c6"/>
+          <animate attributeName="x1" values="-400;600" dur="2.6s" repeatCount="indefinite"/>
+          <animate attributeName="x2" values="-200;800" dur="2.6s" repeatCount="indefinite"/>
+        </linearGradient>
+      </defs>
+      <path id="shapePath"/><path id="chainA"/><path id="chainB"/><circle id="tr1" r="10"/><circle id="tr2" r="6"/>
+    </svg>
+    <div class="gems" id="gems" aria-hidden="true"></div>
     <div class="head">
       <div class="buddy" id="buddy"></div>
       <div><h1>What do you want to know?</h1><p id="sub">Your buddy can see your snip</p></div>
@@ -108,13 +207,17 @@
     </div>
     <div class="answer" id="answer" aria-live="polite"></div>
     <div class="ask">
-      <textarea id="q" placeholder="Ask anything about it…" aria-label="Your question"></textarea>
-      <button class="send" id="send">Ask</button>
+      <div class="composer">
+        <textarea id="q" rows="1" placeholder="Ask anything about it…" aria-label="Your question"></textarea>
+        <button class="send" id="send"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 13V3M3.5 7.5 8 3l4.5 4.5"/></svg><span id="sendLabel">Ask</span></button>
+      </div>
+      <div class="keys"><span><kbd>Enter</kbd> to ask · <kbd>Shift</kbd>+<kbd>Enter</kbd> new line</span><span><kbd>Esc</kbd> close</span></div>
     </div>
     <div class="foot">
       <label class="voice"><input type="checkbox" id="voice" checked /> Read answers aloud</label><button id="copyA">Copy answer</button><button id="copyS">Copy snip</button><button id="again">Snip again</button>
     </div>
   </section>
+  <div id="reveal"></div>
   </div>
   <script type="module" src="overlay.js"></script>
 </body>

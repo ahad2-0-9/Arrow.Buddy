@@ -48,13 +48,7 @@ export const PRESETS = [
   { id: 'batman3d', name: 'Batman 3D', preset: true, model: 'batman3d', top: 0.44, scale: 1.4, spec: { personality: 'batman' } },
   // hollow chrome mask, built in code (mask3d.js) — just the mask, no head
   { id: 'metal-mask', name: 'Metal Mask', preset: true, model: 'doom3d', top: 0.45, scale: 1.3, spec: { personality: 'doom' } },
-  {
-    id: 'claude', name: 'Claude Buddy', preset: true,
-    spec: { ...DEFAULT_SPEC, personality: 'claude', shape: 'pixel', skin: '#f08a62', outline: '#c4603d', outlineWidth: 0,
-      eyeColor: '#0d0d0d', eyeSize: 0.62, eyeHeight: 1.55, eyeGap: 1.3, eyeY: -0.02,
-      mouth: 'none', nose: false, ears: false, brows: 'none', hair: 'none', hat: 'none', glasses: 'none',
-      prop: 'laptop' },
-  },
+  { id: 'claude', name: 'Claude Buddy', preset: true, model: 'claude3d', top: 0.42, scale: 1.15, spec: { personality: 'claude' } },
 ]
 
 const S = (type, width, height, depth, extra = {}) => ({ type, width, height, depth, roundness: 1, ...extra })

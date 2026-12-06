@@ -10,7 +10,7 @@ const MODEL = 'qwen3.5:9b'
 const HOTKEY = 'Alt+Q'
 // voice replies: the user's local Kokoro server (Kokoro-FastAPI, OpenAI-style), voice af_bella
 const KOKORO = 'http://127.0.0.1:8880'
-const KOKORO_START = 'C:/Users/Ahad/Desktop/desk-buddy/server/kokoro.ps1'
+const KOKORO_START = 'C:/Users/Ahad/Desktop/Kokoro-FastAPI/kokoro.ps1'
 const VOICE = 'af_bella'
 const SYSTEM = [
   'You are Cursor Buddy, a friendly expert assistant living next to the user\'s mouse cursor on Windows.',

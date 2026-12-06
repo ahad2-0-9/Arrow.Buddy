@@ -6,6 +6,7 @@
   "main": "main.js",
   "scripts": {
     "vendor": "esbuild vendor-entry.js --bundle --format=esm --minify --outfile=vendor/avatar-web.js",
+    "vendor:three": "esbuild vendor-three-entry.js --bundle --format=esm --minify --outfile=vendor/three.js",
     "start": "electron ."
   },
   "dependencies": {

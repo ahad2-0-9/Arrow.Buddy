@@ -12,6 +12,12 @@ export const MODELS = {
     top: 0.45, build: 'mask', yUp: true, face: null,
     frame: { center: 0, height: 228 },
   },
+  // Claude pixel critter, built in code from blocks: body, arm nubs, four legs, block eyes that react to moods.
+  // Rests turned a little to the side and seen from slightly above, so its depth reads.
+  claude3d: {
+    top: 0.42, build: 'voxel', yUp: true, face: null, baseRy: -0.42, baseRx: 0.16,
+    frame: { center: -6, height: 212 },
+  },
   batman3d: {
     top: 0.44,
     parts: [
@@ -173,7 +179,7 @@ export function createModelHead(target, { kind = 'batman3d', size = 120, state =
     strip.rotation.x = Math.PI / 2; strip.position.z = M.face.z; model.add(strip)
   }
 
-  let disposed = false, ready = false
+  let disposed = false, ready = false, voxEyes = null, voxMouth = null, lastVox = ''
   const sway = { value: new T.Vector3() }, swayV = new T.Vector3(), mats = []
   const geos = []
   if (M.build === 'mask') {
@@ -185,6 +191,18 @@ export function createModelHead(target, { kind = 'batman3d', size = 120, state =
     const m = buildMask(); geos.push(m.front, m.back, m.walls, ...m.spikes)
     model.add(new T.Mesh(m.front, chrome), new T.Mesh(m.back, inner), new T.Mesh(m.walls, chrome))
     for (const sp of m.spikes) model.add(new T.Mesh(sp, chrome))
+    ready = true
+  } else if (M.build === 'voxel') {
+    const skin = new T.MeshStandardMaterial({ color: '#f08a62', roughness: 0.55, metalness: 0.02 })
+    const shade = new T.MeshStandardMaterial({ color: '#d9744f', roughness: 0.6, metalness: 0.02 })
+    const ink = new T.MeshStandardMaterial({ color: '#141414', roughness: 0.25, metalness: 0.1 })
+    mats.push(skin, shade, ink)
+    const box = (w, h, d, mat, x, y, z) => { const g = new T.BoxGeometry(w, h, d); geos.push(g); const m = new T.Mesh(g, mat); m.position.set(x, y, z); model.add(m); return m }
+    box(124, 84, 64, skin, 0, 4, 0)                                         // body
+    for (const sx of [-1, 1]) box(26, 22, 34, skin, sx * 75, -2, 0)         // arm nubs
+    for (const x of [-44, -20, 20, 44]) box(12, 28, 16, shade, x, -50, 0)   // legs
+    voxEyes = [-26, 26].map(x => box(12, 22, 6, ink, x, 10, 33))
+    voxMouth = box(18, 7, 6, ink, 0, -12, 33); voxMouth.visible = false
     ready = true
   } else Promise.all(M.parts.map(p => loadBin(p.file))).then(geos => {
     if (disposed) return
@@ -216,11 +234,18 @@ export function createModelHead(target, { kind = 'batman3d', size = 120, state =
     let [eye, mouth] = MOODS[mood] || MOODS.idle
     if (now < blinkUntil && eye !== 'closed') eye = 'closed'
     const fk = eye + mouth
+    if (voxEyes && fk !== lastVox) {
+      // block eyes: open, closed (a thin bar), happy (short and raised), narrow, wide
+      const [sx, sy, dy] = { closed: [1.3, .22, -4], happy: [1.3, .3, 4], narrow: [1.2, .45, -2], wide: [1.3, 1.25, 1] }[eye] || [1, 1, 0]
+      voxEyes.forEach(m => { m.scale.set(sx, sy, 1); m.position.y = 10 + dy })
+      voxMouth.visible = ['o', 'grin', 'smile'].includes(mouth); voxMouth.scale.set(mouth === 'o' ? .55 : 1, mouth === 'o' ? 1.6 : 1, 1)
+      lastVox = fk; dirty = true
+    }
     if (M.face && fk !== lastFace) { drawFace(fctx, fc.width, fc.height, M, eye, mouth); tex.needsUpdate = true; lastFace = fk; dirty = true }
 
     const dl = Math.abs(tgt[0] - look[0]) + Math.abs(tgt[1] - look[1])
     look[0] += (tgt[0] - look[0]) * 0.12; look[1] += (tgt[1] - look[1]) * 0.12
-    let ry = look[0] * 0.75, rx = -look[1] * 0.35, ty = 0, sy = 1, rz = 0
+    let ry = look[0] * 0.75 + (M.baseRy || 0), rx = -look[1] * 0.35 + (M.baseRx || 0), ty = 0, sy = 1, rz = 0
     if (!M.face) {
       // no face to animate: moods show as body language (tilt, droop, perk up, bob)
       const P = { angry: [0.2, 0, 0], suspicious: [0.08, 0, 0.14], sad: [0.26, 0, -0.1], confused: [0.05, 0, 0.18],
