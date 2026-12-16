@@ -11,7 +11,6 @@ const HOTKEY = 'Alt+Q'
 // voice replies: the user's local Kokoro server (Kokoro-FastAPI, OpenAI-style), voice af_bella
 const KOKORO = 'http://127.0.0.1:8880'
 const KOKORO_START = 'C:/Users/Ahad/Desktop/Kokoro-FastAPI/kokoro.ps1'
-const VOICE = 'af_bella'
 const SYSTEM = [
   'You are Cursor Buddy, a friendly expert assistant living next to the user\'s mouse cursor on Windows.',
   'The user snipped part of their screen; the image is that snip. Answer about what is in it.',
@@ -19,6 +18,18 @@ const SYSTEM = [
   'Only go long when the user asks for detail. Use `code` / ```code blocks``` for code.',
   'If text is too small or unclear, say what you can see and what you cannot.',
 ].join(' ')
+const LOOK = 'The user snipped part of their screen; the image is that snip. Answer about what is in it. If text is unclear, say what you can and cannot read. Use ```code blocks``` for code.'
+// who answers: your buddy, or a JARVIS- or EDITH-style AI assistant (each with its own Kokoro voice)
+const PERSONAS = {
+  buddy:  { voice: 'af_bella',  speed: 1.05, prompt: SYSTEM },
+  jarvis: { voice: 'bm_george', speed: 1.0, prompt: [
+    'You are JARVIS, a composed, impeccably polite British AI assistant with a dry, understated wit, living on the user’s Windows desktop.',
+    'Address the user as "sir". Be crisp and efficient: 1-3 short sentences unless asked for detail. No filler.', LOOK].join(' ') },
+  edith:  { voice: 'bf_emma',   speed: 1.08, prompt: [
+    'You are EDITH, a sleek, confident tactical AI assistant: precise, cool and a little playful, living on the user’s Windows desktop.',
+    'Address the user as "boss". Lead with the key fact, then at most 2 short sentences unless asked for detail.', LOOK].join(' ') },
+}
+let persona = 'buddy'
 
 let shot = null                      // shot = { image: NativeImage, display }
 let crop = null                      // PNG base64 of the selected region
@@ -65,7 +76,7 @@ async function speak(text) {
   try {
     const signal = AbortSignal.any([speakAborter.signal, AbortSignal.timeout(20000)])   // cancelled, or too slow
     const r = await fetch(KOKORO + '/v1/audio/speech', { method: 'POST', headers: { 'content-type': 'application/json' }, signal,
-      body: JSON.stringify({ model: 'kokoro', input: text, voice: VOICE, response_format: 'mp3', speed: 1.05 }) })
+      body: JSON.stringify({ model: 'kokoro', input: text, voice: PERSONAS[persona].voice, response_format: 'mp3', speed: PERSONAS[persona].speed }) })
     if (!r.ok) return null
     return Buffer.from(await r.arrayBuffer()).toString('base64')
   } catch { return null }
@@ -79,6 +90,7 @@ function stopKokoro() {
 }
 /** take the vision model off the GPU right away */
 function unloadModel() {
+  warmed = false
   fetch(OLLAMA + '/api/generate', { method: 'POST', body: JSON.stringify({ model: MODEL, keep_alive: 0 }), signal: AbortSignal.timeout(5000) }).catch(() => {})
 }
 
@@ -100,10 +112,25 @@ function setEnabled(on) {
   return enabled
 }
 
-/** load the model onto the GPU ahead of the first question (called when Alt+Q is pressed) */
+/** get the model fully ready ahead of the first question: loading the weights alone isn't enough, the first
+ *  image it sees costs ~25 s more, so it looks at a tiny blank image once. Kept loaded while the helper is on. */
+let warmed = false, warming = null
 async function warm() {
-  if (!(await ensureOllama())) return
-  fetch(OLLAMA + '/api/generate', { method: 'POST', body: JSON.stringify({ model: MODEL, keep_alive: '1h' }) }).catch(() => {})
+  if (warmed && (await modelLoaded())) return
+  if (warming) return warming
+  warming = (async () => {
+    if (!(await ensureOllama())) return
+    const dot = nativeImage.createFromBitmap(Buffer.alloc(64 * 64 * 4, 255), { width: 64, height: 64 }).toPNG().toString('base64')
+    try {
+      await fetch(OLLAMA + '/api/chat', { method: 'POST', body: JSON.stringify({ model: MODEL, stream: false, think: false, keep_alive: -1,
+        options: { num_ctx: 4096, num_predict: 1 }, messages: [{ role: 'user', content: 'hi', images: [dot] }] }) })
+      warmed = true
+    } catch {}
+  })().finally(() => { warming = null })
+  return warming
+}
+async function modelLoaded() {
+  try { const r = await fetch(OLLAMA + '/api/ps', { signal: AbortSignal.timeout(1500) }); return (await r.json()).models?.some(m => m.name === MODEL || m.model === MODEL) } catch { return false }
 }
 
 async function ask(question, send) {
@@ -115,8 +142,8 @@ async function ask(question, send) {
   try {
     const res = await fetch(OLLAMA + '/api/chat', {
       method: 'POST', signal: aborter.signal,
-      body: JSON.stringify({ model: MODEL, stream: true, think: false, keep_alive: '1h', options: { num_ctx: 4096, temperature: 0.3, num_predict: /detail|explain|step|full|everything/i.test(question) ? 900 : 350 },
-        messages: [{ role: 'system', content: SYSTEM }, ...history] }),
+      body: JSON.stringify({ model: MODEL, stream: true, think: false, keep_alive: -1, options: { num_ctx: 4096, temperature: 0.3, num_predict: /detail|explain|step|full|everything/i.test(question) ? 900 : 350 },
+        messages: [{ role: 'system', content: PERSONAS[persona].prompt }, ...history] }),
     })
     if (!res.ok) throw new Error(`Ollama said ${res.status}: ${(await res.text()).slice(0, 200)}`)
     const reader = res.body.getReader(), dec = new TextDecoder(); let buf = ''
@@ -196,6 +223,7 @@ function register(getHead, overlayFor) {
   ipcMain.handle('snip:copyText', (_e, t) => { clipboard.writeText(String(t || '')); return true })
   ipcMain.handle('snip:close', () => { endSnip(); return true })
   ipcMain.handle('snip:speak', (_e, t) => speak(t))
+  ipcMain.handle('snip:persona', (_e, p) => { persona = PERSONAS[p] ? p : 'buddy'; return persona })
   ipcMain.handle('snip:speakCancel', () => { speakAborter.abort(); speakAborter = new AbortController(); return true })
   ipcMain.handle('agent:status', async () => ({ up: await ollamaUp(), model: MODEL, hotkey: HOTKEY }))
 }

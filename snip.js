@@ -60,7 +60,8 @@ function queueSpeech(text) {
 function speakNew(final = false) {
   const rest = answerText.slice(spoken)
   if (/```/.test(rest) && (rest.match(/```/g) || []).length % 2 === 1 && !final) return   // wait for code blocks to close
-  const m = final ? rest.length : (() => { const r = /[.!?](\s|$)|\n\n/g; let last = -1, x; while ((x = r.exec(rest))) last = x.index + x[0].length; return last })()
+  // the very first piece goes as soon as a clause is done (a comma will do), so the voice starts quickly
+  const m = final ? rest.length : (() => { const r = spoken === 0 ? /[.!?,;:](\s|$)|\n\n/g : /[.!?](\s|$)|\n\n/g; let last = -1, x; while ((x = r.exec(rest))) { last = x.index + x[0].length; if (spoken === 0 && last >= 24) break } return last })()
   if (m <= 0 || (!final && m < (spoken === 0 ? 20 : 120))) return
   queueSpeech(rest.slice(0, m)); spoken += m
 }
@@ -116,10 +117,26 @@ function applyTheme(head) {
   root.dataset.p = theme
   // My Head already wears diamond earrings, so its panel is iced out to match
   root.dataset.look = head?.id === 'my-head' ? 'iced' : ''
+  showPersona()
+}
+// ---------- who answers: Buddy (the character's own words), Jarvis or Edith ----------
+const PERSONA_TEXT = {
+  jarvis: { title: 'At your service, sir.', ph: 'What can I do for you, sir?', send: 'Ask' },
+  edith: { title: 'EDITH online.', ph: 'What do you need, boss?', send: 'Ask' },
+}
+let persona = localStorage.getItem('persona') || 'buddy'
+function showPersona() {
+  const t = PERSONA_TEXT[persona] || THEMES[theme]
   $('#panel h1').textContent = t.title
   qEl.placeholder = t.ph
   $('#sendLabel').textContent = t.send
+  document.querySelectorAll('#modes button').forEach(b => b.setAttribute('aria-checked', String(b.dataset.m === persona)))
+  api.persona?.(persona)
 }
+$('#modes').addEventListener('click', e => {
+  const m = e.target.closest('button')?.dataset.m; if (!m || m === persona) return
+  persona = m; localStorage.setItem('persona', m); stopVoice(); showPersona(); qEl.focus()
+})
 function applyPalette(head) {
   let a = (root.dataset.look === 'iced' && '#e6f0ff') || THEMES[theme]?.accent || accentOf(head) || '#8ab4f8'
   for (let i = 0; i < 6 && lum(a) < 0.16; i++) a = mix(a, 0.25)        // keep it visible on the dark panel

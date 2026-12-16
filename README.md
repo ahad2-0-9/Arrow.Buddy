@@ -1,43 +1,131 @@
 # Arrow
 
-A little head that lives next to your mouse cursor on Windows, plus an optional local AI helper.
+A little character that lives next to your mouse cursor on Windows, with a private AI helper that runs entirely on your own laptop: snip anything on screen, ask about it, and hear the answer read aloud, by your buddy, **Jarvis** or **Edith**.
 
-- **Cursor buddy**: a head hangs beside the cursor, swings when you move, settles when you stop, looks around, and reacts with its own personality (shake it, circle it, fling it). Click-through, always on top, works across monitors and above the taskbar.
-- **Head Maker**: a collection of heads (3D-engine built, hand-drawn SVG, and real 3D models), switch between them, rename, resize, or build your own: shape, skin, eyes, brows, mouth, hair, caps and hats, glasses, masks, props, and a personality. You can start a head from a picture.
-- **AI helper** (off by default, toggle in the Head Maker or the tray): **Alt+Q** dims the screen, you drag over anything, and a local vision model explains it, with answers read aloud.
-- **Convert a file** (**Alt+Shift+Q**): photos, video, audio, documents, slides, spreadsheets and PDFs to other formats, keeping the original's quality and layout where the format allows.
+Everything runs locally: no accounts, no cloud, nothing leaves your PC.
 
-## Run it
+---
 
-Needs Windows and Node.js.
+## 1. What it does
+
+| Feature | How you use it | What happens |
+| --- | --- | --- |
+| **Cursor buddy** | Always on | A head hangs beside your cursor, swings when you move, settles when you stop, looks around and reacts with its own personality (shake it, circle it, fling it). Click-through, always on top, works across monitors. |
+| **Head Maker** | Tray icon → Head Maker | Switch between characters, rename, resize, or build your own head (shape, skin, eyes, hair, hats, glasses, props, personality), even from a picture. |
+| **AI helper** | Turn it on in the tray or Head Maker, then **Alt+Q** | The screen dims, you drag over anything, your character plays its intro, and a panel opens where you ask about the snip. A local vision model answers in about a second, and the answer is read aloud. |
+| **Who answers** | **Buddy / Jarvis / Edith** switch in the panel | Buddy is your character's own helper. **Jarvis** is a polite British AI with dry wit who calls you "sir". **Edith** is a cool tactical AI who calls you "boss". Each has its own voice. |
+| **File converter** | **Alt+Shift+Q** | Photos, video, audio, documents, slides, spreadsheets and PDFs to other formats, keeping quality and layout where the format allows. |
+
+## 2. The characters
+
+Each character has its own personality on the cursor and, when you snip, its own entrance and its own panel.
+
+| Character | Snip intro | Panel |
+| --- | --- | --- |
+| **My Head** (your own head, with diamond earrings) | Zooms in on speed lines, skids to a stop in a puff of dust, flashes a small sparkle off its grin, winks, then tumbles along a trail of stars into the panel's header | **Iced out**: a diamond tennis-chain border with a moving shine, twinkling stones, a faceted diamond Ask button, a platinum shimmer on the title |
+| **Fluffy Cloud** | Floats out of your snip, winks, turns a full 360°, goes poof into 3D mist and sparkles | Shaped like a cloud, with thought-bubble dots trailing toward your snip |
+| **Claude Buddy** (a real 3D block model) | Builds up line by line, thinks (a spinning ✻, typing dots), gets the idea, spins in 3D and shatters into tumbling 3D pixels | A speech bubble pointing at your snip |
+| Joker, Batman, Spider, Rocker, Masked villain | Their own effects (cards, bats, web, lightning, metal shutters) | Their own colours and words |
+
+## 3. How it works
+
+```
+Alt+Q ──► main process (agent.js)
+            │  captures the screen under the cursor
+            ▼
+          overlay window (overlay.html + snip.js)
+            │  dims the screen, you drag a box
+            │  your character plays its intro (reveal.js, reveal3d.js)
+            │  the panel opens, you type a question
+            ▼
+          agent.js ──► Ollama (qwen3.5:9b, on your GPU)   ──► answer streams back into the panel
+                  └──► Kokoro (text-to-speech, on your CPU) ──► each sentence is spoken as it arrives
+```
+
+- **Speed**: when you turn the AI helper on, the model is loaded onto the GPU and warmed up with a tiny practice image in the background (about 20 s, once). After that, replies start in under a second. The model stays loaded until you turn the helper off, which frees the GPU again.
+- **Voice**: the voice server starts with the helper too. The first clause of an answer is spoken as soon as it arrives; the rest is prepared while it plays.
+- **Off means off**: with the helper off there is no hotkey, no model on the GPU and no voice server running.
+
+## 4. Install
+
+Needs **Windows**, **Node.js** and (for the AI helper) an **NVIDIA GPU with 8 GB** is comfortable.
 
 ```powershell
+git clone https://github.com/ahad2-0-9/Arrow.Buddy.git
+cd Arrow.Buddy
 npm install
 npm start
 ```
 
-`npm install` may skip Electron's download step; if `node_modules\electron\dist\electron.exe` is missing, unzip Electron's cached zip from `%LOCALAPPDATA%\electron\Cache` into that folder and write `electron.exe` into `node_modules\electron\path.txt`.
+If Arrow does not open: newer npm versions skip Electron's download step. If `node_modules\electron\dist\electron.exe` is missing, unzip Electron's cached zip from `%LOCALAPPDATA%\electron\Cache` into `node_modules\electron\dist` and write `electron.exe` into `node_modules\electron\path.txt`.
 
-## Optional tools
+**Start with Windows**: put a shortcut to `Start Cursor Buddy.vbs` in your Startup folder (Win+R → `shell:startup`). It starts Arrow without a console window; quit from the tray icon.
 
-| Feature | Needs |
+### The AI helper (optional)
+
+1. Install [Ollama](https://ollama.com), then download the vision model:
+   ```powershell
+   ollama pull qwen3.5:9b
+   ```
+2. Turn the AI helper on from the tray icon or the Head Maker, and press **Alt+Q**.
+
+The model is set in `agent.js` (`MODEL`).
+
+### Voice replies (optional)
+
+Answers are read aloud by [Kokoro-FastAPI](https://github.com/remsky/Kokoro-FastAPI), a local text-to-speech server.
+
+1. Install [eSpeak NG](https://github.com/espeak-ng/espeak-ng/releases) and [uv](https://docs.astral.sh/uv/).
+2. Get Kokoro and its voice model (CPU build, so the GPU stays free for the AI):
+   ```powershell
+   git clone --depth 1 https://github.com/remsky/Kokoro-FastAPI.git $HOME\Desktop\Kokoro-FastAPI
+   cd $HOME\Desktop\Kokoro-FastAPI
+   uv venv --python 3.12
+   uv pip install -e ".[cpu]"
+   .\.venv\Scripts\python.exe docker/scripts/download_model.py --output api/src/models/v1_0
+   ```
+3. Copy `scripts\kokoro.ps1` from this repo into that Kokoro folder.
+4. Point `KOKORO_START` in `agent.js` at it (it is set to `C:/Users/Ahad/Desktop/Kokoro-FastAPI/kokoro.ps1`).
+
+Arrow starts and stops the voice server by itself. It listens only on your own PC (`127.0.0.1:8880`).
+
+| Who answers | Kokoro voice |
 | --- | --- |
-| AI helper | [Ollama](https://ollama.com) with a vision model (`qwen3.5:9b` by default, set in `agent.js`) |
-| Read answers aloud | A Kokoro-FastAPI server on `127.0.0.1:8880` (start script path set in `agent.js`) |
-| Convert photos | ImageMagick |
-| Convert video and audio | FFmpeg |
-| Convert documents | LibreOffice |
+| Buddy | `af_bella` |
+| Jarvis | `bm_george` |
+| Edith | `bf_emma` |
 
-## Files
+### File converter (optional)
+
+| To convert | Install |
+| --- | --- |
+| Photos | ImageMagick (`winget install ImageMagick.ImageMagick`) |
+| Video and audio | FFmpeg (`winget install Gyan.FFmpeg`) |
+| Documents, slides, spreadsheets | LibreOffice (`winget install TheDocumentFoundation.LibreOffice`) |
+
+## 5. Hotkeys
+
+| Keys | Does |
+| --- | --- |
+| **Alt+Q** | Snip and ask (when the AI helper is on) |
+| **Alt+Shift+Q** | Convert a file |
+| **Enter** / **Shift+Enter** | Ask / new line, in the panel |
+| **Esc** | Close the snip |
+
+## 6. Files
 
 | File | What it does |
 | --- | --- |
-| `main.js` | App start, tray, windows, saved settings and head collection |
-| `overlay.html/js` | The see-through layer: the buddy, its physics, personalities, and the snip |
-| `heads.js` | Head builder for the 3D engine, presets, picture-to-head colours |
-| `drawn.js`, `model.js`, `mask3d.js` | Hand-drawn heads, real 3D model heads, the code-built metal mask |
-| `maker.html/js` | Head Maker window |
-| `agent.js`, `snip.js` | AI helper: hotkey, screen capture, local model, voice |
-| `converter.js`, `convert.html/js` | File converter |
-| `vendor/` | Bundled avatar engine and three.js (so it runs offline) |
+| `main.js` | App start, tray, windows, saved settings and the head collection |
+| `overlay.html`, `overlay.js` | The see-through layer: the buddy, its physics and personalities, and the snip panel |
+| `snip.js` | The snip: drawing the selection, the panel, per-character looks, Buddy/Jarvis/Edith, streaming answers and voice |
+| `reveal.js` | Each character's snip intro and panel entrance |
+| `reveal3d.js` | The 3D effects (three.js): cloud mist, Claude's pixel shatter, confetti |
+| `agent.js` | AI helper: hotkey, screen capture, Ollama, warm-up, personas, Kokoro voice |
+| `heads.js` | Head builder for the avatar engine, presets, picture-to-head colours |
+| `drawn.js`, `model.js`, `mask3d.js` | Hand-drawn heads, real 3D heads (Batman 3D, Claude), the code-built metal mask |
+| `maker.html`, `maker.js` | Head Maker window |
+| `converter.js`, `convert.html`, `convert.js` | File converter |
+| `scripts/kokoro.ps1` | Starts the Kokoro voice server on your PC |
+| `vendor/` | Bundled avatar engine and three.js, so it runs offline (`npm run vendor:three` rebuilds three.js) |
 | `models/` | Shrunk 3D meshes (`models/shrink.py` makes them from STL files) |

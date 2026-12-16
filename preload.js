@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('buddy', {
     copyText: t => ipcRenderer.invoke('snip:copyText', t),
     copyImage: () => ipcRenderer.invoke('snip:copyImage'),
     speak: t => ipcRenderer.invoke('snip:speak', t),
+    persona: p => ipcRenderer.invoke('snip:persona', p),
     speakCancel: () => ipcRenderer.invoke('snip:speakCancel'),
     onChunk: fn => ipcRenderer.on('agent:chunk', (_e, t) => fn(t)),
     onDone: fn => ipcRenderer.on('agent:done', (_e, t) => fn(t)),

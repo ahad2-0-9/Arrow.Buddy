@@ -3,3 +3,7 @@ node_modules/
 *.lnk
 models/src/
 _*
+
+# test recordings and screenshots
+*.mp3
+running.png

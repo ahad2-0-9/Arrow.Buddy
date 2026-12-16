@@ -131,6 +131,13 @@
   #snip[data-look="iced"] .foot button, #snip[data-look="iced"] .voice { padding: 4px 5px; }
   @media (prefers-reduced-motion: reduce) { .gems i, #snip[data-look="iced"] .head h1, #snip[data-look="iced"] .send::after { animation: none } }
 
+  /* who answers: your buddy, Jarvis or Edith (each has its own voice) */
+  .modes { display: flex; gap: 2px; margin: 4px 14px 0; padding: 3px; border-radius: 999px; background: var(--bg-2); border: 1px solid var(--line); width: max-content; }
+  .modes button { border: 0; background: none; color: var(--muted); font: 600 12px/1 "Segoe UI", system-ui, sans-serif; padding: 6px 12px; border-radius: 999px; cursor: pointer; transition: background .15s, color .15s; }
+  .modes button:hover { color: var(--text); }
+  .modes button[aria-checked="true"] { background: var(--accent); color: var(--on-accent); }
+  .modes button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
   /* the character intro layer (reveal.js), drawn above the panel */
   #reveal { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
   .rv { position: absolute; will-change: transform, opacity; }
@@ -197,6 +204,9 @@
       <div class="buddy" id="buddy"></div>
       <div><h1>What do you want to know?</h1><p id="sub">Your buddy can see your snip</p></div>
       <button class="x" id="close" title="Close (Esc)" aria-label="Close">×</button>
+    </div>
+    <div class="modes" id="modes" role="radiogroup" aria-label="Who answers">
+      <button role="radio" data-m="buddy">Buddy</button><button role="radio" data-m="jarvis">Jarvis</button><button role="radio" data-m="edith">Edith</button>
     </div>
     <div class="chips" id="chips">
       <button class="chip">What is this?</button>
