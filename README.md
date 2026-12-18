@@ -46,6 +46,34 @@ Alt+Q ──► main process (agent.js)
 - **Voice**: the voice server starts with the helper too. The first clause of an answer is spoken as soon as it arrives; the rest is prepared while it plays.
 - **Off means off**: with the helper off there is no hotkey, no model on the GPU and no voice server running.
 
+### How the local models work
+
+Arrow uses two AI models, and both run on your own laptop. No internet connection or API key is needed once they are downloaded.
+
+**1. The vision-language model: Qwen 3.5 9B, served by Ollama**
+
+- **What it is.** A 9-billion-parameter language model that can also read images. It turns a picture plus a question into an answer, word by word.
+- **Where it runs.** [Ollama](https://ollama.com) is a small local server (`127.0.0.1:11434`) that keeps the model's weights in your graphics card's memory and runs it there. The weights are quantized, stored at about 4 bits per number instead of 16, so the 9B model fits in roughly 6–7 GB of video memory with little loss in quality.
+- **What happens when you ask.**
+  1. Arrow cuts out the part of the screen you snipped and sends it to Ollama as a PNG, along with your question and the persona's instructions (Buddy, Jarvis or Edith).
+  2. The model's vision encoder splits the image into small patches and turns each one into a vector the language model can read, like extra words placed in front of your question.
+  3. The language model predicts the answer one token (word piece) at a time. Each new token is sent back to Arrow the moment it is made (`stream: true`), which is why the text types itself out.
+- **Settings Arrow uses.**
+  - `think: false` skips the model's hidden reasoning step, for speed.
+  - `temperature: 0.3` keeps answers focused rather than creative.
+  - A 4096-token context holds the image and question.
+  - Answers are capped at about 350 tokens, or 900 when you ask it to explain in detail.
+- **Why the first answer used to be slow.** Loading the model into video memory takes about 11 s, and the first image sets up the vision part, which takes about another 24 s. So when you turn the helper on, Arrow loads the model and runs it once on a tiny blank image in the background. It also tells Ollama to keep the model loaded (`keep_alive: -1`). After that, the first words come back in about 0.6 s. Turning the helper off unloads the model and frees the GPU.
+
+**2. The voice model: Kokoro 82M, served by Kokoro-FastAPI**
+
+- **What it is.** A small (82-million-parameter) text-to-speech model that turns text into natural-sounding speech.
+- **Where it runs.** On the processor (CPU) instead of the graphics card, so it never competes with the vision model for video memory. It runs as a local server at `127.0.0.1:8880`, using the same request format as OpenAI's speech API (`/v1/audio/speech`).
+- **How it speaks.** First eSpeak NG turns the text into phonemes, the sounds to pronounce. Kokoro then turns those phonemes into audio in the chosen voice: Bella for Buddy, George for Jarvis, Emma for Edith.
+- **Speaking while the answer is still being written.** Arrow does not wait for the whole answer. As soon as the first clause arrives (about 24 characters or more, up to a comma or full stop), it is sent to Kokoro and played. Each next sentence is turned into speech while the one before it is still playing.
+
+**Privacy.** Both servers listen only on `127.0.0.1`, so other devices cannot reach them, and your screenshots and questions never leave your PC.
+
 ## 4. Install
 
 Needs **Windows**, **Node.js** and (for the AI helper) an **NVIDIA GPU with 8 GB** is comfortable.
