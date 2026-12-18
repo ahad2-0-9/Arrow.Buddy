@@ -1,4 +1,4 @@
-# Arrow
+# Arrow Buddy
 
 A little character that lives next to your mouse cursor on Windows, with a private AI helper that runs entirely on your own laptop: snip anything on screen, ask about it, and hear the answer read aloud, by your buddy, **Jarvis** or **Edith**.
 
@@ -48,35 +48,61 @@ Alt+Q ──► main process (agent.js)
 
 ### How the local models work
 
-Arrow uses two AI models, and both run on your own laptop. No internet connection or API key is needed once they are downloaded.
+Arrow Buddy uses two AI models, and both run on your own laptop. No internet connection or API key is needed once they are downloaded.
 
 **1. The vision-language model: Qwen 3.5 9B, served by Ollama**
 
 - **What it is.** A 9-billion-parameter language model that can also read images. It turns a picture plus a question into an answer, word by word.
 - **Where it runs.** [Ollama](https://ollama.com) is a small local server (`127.0.0.1:11434`) that keeps the model's weights in your graphics card's memory and runs it there. The weights are quantized, stored at about 4 bits per number instead of 16, so the 9B model fits in roughly 6–7 GB of video memory with little loss in quality.
 - **What happens when you ask.**
-  1. Arrow cuts out the part of the screen you snipped and sends it to Ollama as a PNG, along with your question and the persona's instructions (Buddy, Jarvis or Edith).
+  1. Arrow Buddy cuts out the part of the screen you snipped and sends it to Ollama as a PNG, along with your question and the persona's instructions (Buddy, Jarvis or Edith).
   2. The model's vision encoder splits the image into small patches and turns each one into a vector the language model can read, like extra words placed in front of your question.
-  3. The language model predicts the answer one token (word piece) at a time. Each new token is sent back to Arrow the moment it is made (`stream: true`), which is why the text types itself out.
-- **Settings Arrow uses.**
+  3. The language model predicts the answer one token (word piece) at a time. Each new token is sent back to Arrow Buddy the moment it is made (`stream: true`), which is why the text types itself out.
+- **Settings Arrow Buddy uses.**
   - `think: false` skips the model's hidden reasoning step, for speed.
   - `temperature: 0.3` keeps answers focused rather than creative.
   - A 4096-token context holds the image and question.
   - Answers are capped at about 350 tokens, or 900 when you ask it to explain in detail.
-- **Why the first answer used to be slow.** Loading the model into video memory takes about 11 s, and the first image sets up the vision part, which takes about another 24 s. So when you turn the helper on, Arrow loads the model and runs it once on a tiny blank image in the background. It also tells Ollama to keep the model loaded (`keep_alive: -1`). After that, the first words come back in about 0.6 s. Turning the helper off unloads the model and frees the GPU.
+- **Why the first answer used to be slow.** Loading the model into video memory takes about 11 s, and the first image sets up the vision part, which takes about another 24 s. So when you turn the helper on, Arrow Buddy loads the model and runs it once on a tiny blank image in the background. It also tells Ollama to keep the model loaded (`keep_alive: -1`). After that, the first words come back in about 0.6 s. Turning the helper off unloads the model and frees the GPU.
 
 **2. The voice model: Kokoro 82M, served by Kokoro-FastAPI**
 
 - **What it is.** A small (82-million-parameter) text-to-speech model that turns text into natural-sounding speech.
 - **Where it runs.** On the processor (CPU) instead of the graphics card, so it never competes with the vision model for video memory. It runs as a local server at `127.0.0.1:8880`, using the same request format as OpenAI's speech API (`/v1/audio/speech`).
 - **How it speaks.** First eSpeak NG turns the text into phonemes, the sounds to pronounce. Kokoro then turns those phonemes into audio in the chosen voice: Bella for Buddy, George for Jarvis, Emma for Edith.
-- **Speaking while the answer is still being written.** Arrow does not wait for the whole answer. As soon as the first clause arrives (about 24 characters or more, up to a comma or full stop), it is sent to Kokoro and played. Each next sentence is turned into speech while the one before it is still playing.
+- **Speaking while the answer is still being written.** Arrow Buddy does not wait for the whole answer. As soon as the first clause arrives (about 24 characters or more, up to a comma or full stop), it is sent to Kokoro and played. Each next sentence is turned into speech while the one before it is still playing.
 
 **Privacy.** Both servers listen only on `127.0.0.1`, so other devices cannot reach them, and your screenshots and questions never leave your PC.
 
-## 4. Install
+## 4. Everything to download
 
-Needs **Windows**, **Node.js** and (for the AI helper) an **NVIDIA GPU with 8 GB** is comfortable.
+Everything is free. Only the first two are required; the rest switch on the AI helper, the voice and the file converter.
+
+| What | Needed for | Download |
+| --- | --- | --- |
+| **Git** | Getting the code | https://git-scm.com/download/win |
+| **Node.js** (LTS) | Running the app | https://nodejs.org |
+| **Ollama** | Running the AI model on your GPU | https://ollama.com/download |
+| **Qwen 3.5 9B** (vision model, about 6–7 GB) | Reading your snips and answering | https://ollama.com/library/qwen3.5. Download with `ollama pull qwen3.5:9b` |
+| **Kokoro-FastAPI** | The local voice server | https://github.com/remsky/Kokoro-FastAPI |
+| **Kokoro 82M** (voice model, about 330 MB) | Turning answers into speech | https://huggingface.co/hexgrad/Kokoro-82M. Kokoro-FastAPI's download script fetches it for you |
+| **eSpeak NG** | Turning text into sounds for Kokoro | https://github.com/espeak-ng/espeak-ng/releases |
+| **uv** (Python manager) | Installing Kokoro's Python | https://docs.astral.sh/uv/getting-started/installation/ |
+| **FFmpeg** | Converting video and audio | https://ffmpeg.org/download.html, or `winget install Gyan.FFmpeg` |
+| **ImageMagick** | Converting photos | https://imagemagick.org/script/download.php, or `winget install ImageMagick.ImageMagick` |
+| **LibreOffice** | Converting documents, slides and spreadsheets | https://www.libreoffice.org/download/, or `winget install TheDocumentFoundation.LibreOffice` |
+
+`npm install` installs these into the project for you, so you don't download them yourself:
+
+- [Electron](https://www.electronjs.org), the desktop app shell
+- [three.js](https://threejs.org), used for the 3D effects and heads
+- [@bible-strong/avatar-web](https://www.npmjs.com/package/@bible-strong/avatar-web), the avatar engine that draws the heads
+
+**GPU tip:** an NVIDIA card with 8 GB of video memory runs the model comfortably. With less, Ollama shares the work with your processor, which still works but answers more slowly. To use a smaller model, `ollama pull` a different one and change `MODEL` in `agent.js` (for example `qwen3.5:4b`, if your Ollama version offers it).
+
+## 5. Install
+
+Needs **Windows** and **Node.js**. For the AI helper, an **NVIDIA GPU with 8 GB** is comfortable.
 
 ```powershell
 git clone https://github.com/ahad2-0-9/Arrow.Buddy.git
@@ -85,9 +111,9 @@ npm install
 npm start
 ```
 
-If Arrow does not open: newer npm versions skip Electron's download step. If `node_modules\electron\dist\electron.exe` is missing, unzip Electron's cached zip from `%LOCALAPPDATA%\electron\Cache` into `node_modules\electron\dist` and write `electron.exe` into `node_modules\electron\path.txt`.
+If Arrow Buddy does not open: newer npm versions skip Electron's download step. If `node_modules\electron\dist\electron.exe` is missing, unzip Electron's cached zip from `%LOCALAPPDATA%\electron\Cache` into `node_modules\electron\dist` and write `electron.exe` into `node_modules\electron\path.txt`.
 
-**Start with Windows**: put a shortcut to `Start Cursor Buddy.vbs` in your Startup folder (Win+R → `shell:startup`). It starts Arrow without a console window; quit from the tray icon.
+**Start with Windows**: put a shortcut to `Start Cursor Buddy.vbs` in your Startup folder (Win+R → `shell:startup`). It starts Arrow Buddy without a console window; quit from the tray icon.
 
 ### The AI helper (optional)
 
@@ -115,7 +141,7 @@ Answers are read aloud by [Kokoro-FastAPI](https://github.com/remsky/Kokoro-Fast
 3. Copy `scripts\kokoro.ps1` from this repo into that Kokoro folder.
 4. Point `KOKORO_START` in `agent.js` at it (it is set to `C:/Users/Ahad/Desktop/Kokoro-FastAPI/kokoro.ps1`).
 
-Arrow starts and stops the voice server by itself. It listens only on your own PC (`127.0.0.1:8880`).
+Arrow Buddy starts and stops the voice server by itself. It listens only on your own PC (`127.0.0.1:8880`).
 
 | Who answers | Kokoro voice |
 | --- | --- |
@@ -131,7 +157,7 @@ Arrow starts and stops the voice server by itself. It listens only on your own P
 | Video and audio | FFmpeg (`winget install Gyan.FFmpeg`) |
 | Documents, slides, spreadsheets | LibreOffice (`winget install TheDocumentFoundation.LibreOffice`) |
 
-## 5. Hotkeys
+## 6. Hotkeys
 
 | Keys | Does |
 | --- | --- |
@@ -140,7 +166,7 @@ Arrow starts and stops the voice server by itself. It listens only on your own P
 | **Enter** / **Shift+Enter** | Ask / new line, in the panel |
 | **Esc** | Close the snip |
 
-## 6. Files
+## 7. Files
 
 | File | What it does |
 | --- | --- |
