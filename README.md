@@ -139,7 +139,7 @@ Answers are read aloud by [Kokoro-FastAPI](https://github.com/remsky/Kokoro-Fast
    .\.venv\Scripts\python.exe docker/scripts/download_model.py --output api/src/models/v1_0
    ```
 3. Copy `scripts\kokoro.ps1` from this repo into that Kokoro folder.
-4. Point `KOKORO_START` in `agent.js` at it (it is set to `C:/Users/Ahad/Desktop/Kokoro-FastAPI/kokoro.ps1`).
+4. Point `KOKORO_START` in `agent.js` at it (by default it looks in `Desktop\Kokoro-FastAPI` inside your user folder).
 
 Arrow Buddy starts and stops the voice server by itself. It listens only on your own PC (`127.0.0.1:8880`).
 

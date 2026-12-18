@@ -10,7 +10,7 @@ const MODEL = 'qwen3.5:9b'
 const HOTKEY = 'Alt+Q'
 // voice replies: the user's local Kokoro server (Kokoro-FastAPI, OpenAI-style), voice af_bella
 const KOKORO = 'http://127.0.0.1:8880'
-const KOKORO_START = 'C:/Users/Ahad/Desktop/Kokoro-FastAPI/kokoro.ps1'
+const KOKORO_START = path.join(require('os').homedir(), 'Desktop', 'Kokoro-FastAPI', 'kokoro.ps1')
 const SYSTEM = [
   'You are Arrow Buddy, a friendly expert assistant living next to the user\'s mouse cursor on Windows.',
   'The user snipped part of their screen; the image is that snip. Answer about what is in it.',
