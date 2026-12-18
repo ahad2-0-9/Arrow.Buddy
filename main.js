@@ -1,4 +1,4 @@
-// Cursor Buddy — a transparent, click-through overlay per display; the head hangs beside the cursor.
+// Arrow Buddy — a transparent, click-through overlay per display; the head hangs beside the cursor.
 const { app, BrowserWindow, screen, Tray, Menu, nativeImage, ipcMain, shell } = require('electron')
 const path = require('path')
 const agent = require('./agent')
@@ -11,7 +11,7 @@ const CONVERT_HOTKEY = 'Alt+Shift+Q'
 function openConverter(file) {
   if (convertWin && !convertWin.isDestroyed()) { convertWin.show(); convertWin.focus(); if (file) convertWin.webContents.send('convert:file', file); return }
   convertWin = new BrowserWindow({
-    width: 560, height: 560, minWidth: 460, minHeight: 480, title: 'Convert a file — Cursor Buddy', backgroundColor: '#141a2e',
+    width: 560, height: 560, minWidth: 460, minHeight: 480, title: 'Convert a file — Arrow Buddy', backgroundColor: '#141a2e',
     autoHideMenuBar: true, icon: path.join(__dirname, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   })
@@ -32,9 +32,19 @@ ipcMain.handle('convert:show', (_e, p) => { shell.showItemInFolder(String(p)); r
 ipcMain.handle('convert:open', (_e, p) => shell.openPath(String(p)))
 const fs = require('fs')
 
-app.setName('Cursor Buddy')
-app.setAppUserModelId('CursorBuddy')
+app.setName('Arrow Buddy')
+app.setAppUserModelId('ArrowBuddy')
 if (!app.requestSingleInstanceLock()) app.quit()
+
+// The app used to be called Cursor Buddy: bring its settings, heads and saved choices over once
+try {
+  const oldDir = path.join(app.getPath('appData'), 'Cursor Buddy'), newDir = app.getPath('userData')
+  if (fs.existsSync(oldDir) && !fs.existsSync(path.join(newDir, 'settings.json'))) {
+    fs.mkdirSync(newDir, { recursive: true })
+    for (const f of ['settings.json', 'heads.json', 'Local Storage'])
+      if (fs.existsSync(path.join(oldDir, f))) fs.cpSync(path.join(oldDir, f), path.join(newDir, f), { recursive: true })
+  }
+} catch {}
 
 // Never pause drawing: Windows reports the overlay as "occluded" while a screenshot/snip overlay,
 // the Start menu or a full-screen app is up, and Chromium would otherwise freeze the frame there.
@@ -106,7 +116,7 @@ let maker = null
 function openMaker() {
   if (maker && !maker.isDestroyed()) { if (maker.isMinimized()) maker.restore(); maker.show(); maker.focus(); return }
   maker = new BrowserWindow({
-    width: 1080, height: 720, minWidth: 900, minHeight: 600, title: 'Head Maker — Cursor Buddy',
+    width: 1080, height: 720, minWidth: 900, minHeight: 600, title: 'Head Maker — Arrow Buddy',
     backgroundColor: '#0f1116', autoHideMenuBar: true, icon: path.join(__dirname, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true },
   })
@@ -241,13 +251,13 @@ function trayIcon() {
 }
 
 // Start with Windows = a shortcut in the user's Startup folder (easy to see and remove)
-const STARTUP_LNK = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'Cursor Buddy.lnk')
+const STARTUP_LNK = path.join(app.getPath('appData'), 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup', 'Arrow Buddy.lnk')
 const startsWithWindows = () => fs.existsSync(STARTUP_LNK)
 function setStartWithWindows(on) {
   if (on) {
     shell.writeShortcutLink(STARTUP_LNK, 'create', {
       target: process.execPath, args: `"${app.getAppPath()}"`, cwd: app.getAppPath(),
-      description: 'Cursor Buddy — a head that hangs beside your cursor',
+      description: 'Arrow Buddy — a head that hangs beside your cursor',
     })
   } else if (startsWithWindows()) fs.unlinkSync(STARTUP_LNK)
 }
@@ -288,7 +298,7 @@ app.whenReady().then(async () => {
   screen.on('display-metrics-changed', rebuildOverlays)
 
   tray = new Tray(trayIcon())
-  tray.setToolTip('Cursor Buddy')
+  tray.setToolTip('Arrow Buddy')
   tray.setContextMenu(buildMenu())
   tray.on('double-click', openMaker)
   // Alt+Q snip & ask (local AI), drawn in the buddy overlay of the screen under the cursor

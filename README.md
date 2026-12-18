@@ -113,7 +113,7 @@ npm start
 
 If Arrow Buddy does not open: newer npm versions skip Electron's download step. If `node_modules\electron\dist\electron.exe` is missing, unzip Electron's cached zip from `%LOCALAPPDATA%\electron\Cache` into `node_modules\electron\dist` and write `electron.exe` into `node_modules\electron\path.txt`.
 
-**Start with Windows**: put a shortcut to `Start Cursor Buddy.vbs` in your Startup folder (Win+R → `shell:startup`). It starts Arrow Buddy without a console window; quit from the tray icon.
+**Start with Windows**: put a shortcut to `Start Arrow Buddy.vbs` in your Startup folder (Win+R → `shell:startup`). It starts Arrow Buddy without a console window; quit from the tray icon.
 
 ### The AI helper (optional)
 

@@ -12,7 +12,7 @@ const HOTKEY = 'Alt+Q'
 const KOKORO = 'http://127.0.0.1:8880'
 const KOKORO_START = 'C:/Users/Ahad/Desktop/Kokoro-FastAPI/kokoro.ps1'
 const SYSTEM = [
-  'You are Cursor Buddy, a friendly expert assistant living next to the user\'s mouse cursor on Windows.',
+  'You are Arrow Buddy, a friendly expert assistant living next to the user\'s mouse cursor on Windows.',
   'The user snipped part of their screen; the image is that snip. Answer about what is in it.',
   'Be brief by default: 2-4 short sentences or a few bullets that answer exactly what was asked.',
   'Only go long when the user asks for detail. Use `code` / ```code blocks``` for code.',
@@ -59,7 +59,7 @@ function ensureKokoro() {
     if (await kokoroUp()) return true
     if (!fs.existsSync(KOKORO_START)) return false
     // give it a real place to write its log: with no output at all, Kokoro's Python server quits on start
-    const log = fs.openSync(path.join(require('os').tmpdir(), 'cursor-buddy-kokoro.log'), 'w')
+    const log = fs.openSync(path.join(require('os').tmpdir(), 'arrow-buddy-kokoro.log'), 'w')
     // a hidden console (not a detached one): PowerShell can't run the script with no console at all
     spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', KOKORO_START],
       { detached: false, stdio: ['ignore', log, log], windowsHide: true }).unref()

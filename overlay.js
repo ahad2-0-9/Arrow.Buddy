@@ -55,7 +55,7 @@ function mount() {
   try {
     avatar = modelKind ? createModelHead(avatarEl, { kind: modelKind, size: hs * R, state: mood })
            : drawnKind ? createDrawnHead(avatarEl, { kind: drawnKind, size: hs * R, state: mood })
-                       : createAvatar('#avatar', { character, state: mood, size: hs * R, ariaLabel: 'Cursor buddy' })
+                       : createAvatar('#avatar', { character, state: mood, size: hs * R, ariaLabel: 'Arrow Buddy' })
   }
   catch (e) { window.buddy.log('head failed: ' + e.message) }
 }

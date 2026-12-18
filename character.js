@@ -8,7 +8,7 @@ const node = (color, surface, position, rotation = [0, 0, 0], followsHead = true
 })
 
 export const character = {
-  name: 'Cursor Buddy',
+  name: 'Arrow Buddy',
   body: {
     primary: s('sphere', 240, 230, 230),
     nodes: [

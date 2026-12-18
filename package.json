@@ -1,5 +1,6 @@
 {
-  "name": "cursor-buddy",
+  "name": "arrow-buddy",
+  "productName": "Arrow Buddy",
   "version": "1.0.0",
   "private": true,
   "description": "A little head that hangs beside your cursor, everywhere in Windows.",
