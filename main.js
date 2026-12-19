@@ -2,6 +2,8 @@
 const { app, BrowserWindow, screen, Tray, Menu, nativeImage, ipcMain, shell } = require('electron')
 const path = require('path')
 const agent = require('./agent')
+const ask = require('./ask')
+const claude = require('./claude')
 const converter = require('./converter')
 const { dialog, globalShortcut } = require('electron')
 
@@ -55,7 +57,7 @@ app.commandLine.appendSwitch('disable-background-timer-throttling')
 
 const SETTINGS = path.join(app.getPath('userData'), 'settings.json')
 const SIZES = { Tiny: 12, Small: 14, Medium: 18, Large: 24, Huge: 32 }
-let settings = { size: 'Medium', paused: false, ai: false }   // ai: the AI helper (Alt+Q), off by default
+let settings = { size: 'Medium', paused: false, ai: false }   // ai: the local AI helper (Alt+Q snip), off by default
 try { settings = { ...settings, ...JSON.parse(fs.readFileSync(SETTINGS, 'utf8')) } } catch {}
 const save = () => fs.writeFileSync(SETTINGS, JSON.stringify(settings))
 
@@ -130,9 +132,10 @@ ipcMain.handle('heads:get', () => store)
 // sizes: overall (px) and per head (multiplier)
 function sizeChanged() { if (maker && !maker.isDestroyed()) maker.webContents.send('size', basePx()) }
 ipcMain.handle('size:get', () => basePx())
-// the AI helper switch (Head Maker header + tray): on = Alt+Q, model and voice loaded; off = nothing running
+// the AI helper switch (Head Maker header + tray): ONLY the local model behind Alt+Q snip. On = Ollama + model loaded,
+// off = nothing local running. The Claude voice helper (Alt+A, "Hey Arrow") is separate and always on.
 function setAi(on) {
-  settings.ai = agent.setEnabled(on); save()
+  settings.ai = agent.setEnabled(!!on); save()
   tray?.setContextMenu(buildMenu())
   if (maker && !maker.isDestroyed()) maker.webContents.send('ai', settings.ai)
   return settings.ai
@@ -230,7 +233,7 @@ function broadcast(channel, data) { overlays.forEach(o => !o.win.isDestroyed() &
 // cursor feed: ~120 Hz, in each overlay's own coordinates (null when the cursor is on another display)
 let lastPt = { x: NaN, y: NaN }, lastRaise = 0
 function pumpCursor() {
-  const p = screen.getCursorScreenPoint()
+  const p = ask.perch() || screen.getCursorScreenPoint()   // while you talk to it, the mascot perches top center
   const moved = p.x !== lastPt.x || p.y !== lastPt.y
   lastPt = p
   let onTaskbar = false
@@ -256,7 +259,7 @@ const startsWithWindows = () => fs.existsSync(STARTUP_LNK)
 function setStartWithWindows(on) {
   if (on) {
     shell.writeShortcutLink(STARTUP_LNK, 'create', {
-      target: process.execPath, args: `"${app.getAppPath()}"`, cwd: app.getAppPath(),
+      target: process.execPath, args: `"${app.getAppPath()}" --login`, cwd: app.getAppPath(),
       description: 'Arrow Buddy — a head that hangs beside your cursor',
     })
   } else if (startsWithWindows()) fs.unlinkSync(STARTUP_LNK)
@@ -264,8 +267,11 @@ function setStartWithWindows(on) {
 
 function buildMenu() {
   return Menu.buildFromTemplate([
-    { label: 'AI helper (snip & ask)', type: 'checkbox', checked: !!settings.ai, click: item => setAi(item.checked) },
+    { label: `Ask buddy to do something  (${ask.HOTKEY})`, click: () => ask.open() },
+    { label: 'AI helper (local model)', type: 'checkbox', checked: !!settings.ai, click: m => setAi(m.checked) },
     { label: `Snip & ask  (${agent.HOTKEY})`, enabled: !!settings.ai, click: () => agent.startSnip() },
+    { label: 'Action speed', submenu: [['deliberate', 'Deliberate'], ['balanced', 'Balanced'], ['fast', 'Fast']].map(([s, l]) =>
+      ({ label: l, type: 'radio', checked: claude.state.speed === s, click: () => { claude.setSpeed(s); settings.speed = s; save() } })) },
     { label: `Convert a file…  (${CONVERT_HOTKEY})`, click: () => openConverter() },
     { type: 'separator' },
     { label: 'Open Head Maker…', click: openMaker },
@@ -303,11 +309,20 @@ app.whenReady().then(async () => {
   tray.on('double-click', openMaker)
   // Alt+Q snip & ask (local AI), drawn in the buddy overlay of the screen under the cursor
   agent.register(headPayload, d => overlays.find(o => o.bounds.x === d.bounds.x && o.bounds.y === d.bounds.y)?.win)
-  agent.setEnabled(!!settings.ai)                      // only if you switched it on
+  delete settings.brain   // always Haiku now
+  if (settings.speed) claude.setSpeed(settings.speed)
+  ask.register(broadcast)
+  // the Claude voice helper is always on; the local AI helper (Alt+Q) starts OFF every launch: flip it on when needed
+  settings.ai = false
+  agent.setEnabled(false)
+  ask.setEnabled(true); ask.startWhisper()   // warm up the ears at login so the first command is quick
+  // started with Windows (not a manual restart): run the "at login" routines once things have settled
+  if (startsWithWindows()) setStartWithWindows(true)   // keep the shortcut current (it passes --login)
+  if (process.argv.includes('--login')) setTimeout(() => ask.runLoginRoutines(), 4000)
   globalShortcut.register(CONVERT_HOTKEY, () => openConverter())
   if (process.argv.includes('--maker')) openMaker()
 })
 
 ipcMain.on('log', (_e, msg) => console.log('[overlay]', msg))
 app.on('window-all-closed', e => e.preventDefault())
-app.on('will-quit', () => agent.unregister())
+app.on('will-quit', () => { agent.unregister(); claude.stop(); ask.stopWhisper() })

@@ -8,7 +8,7 @@ export const OPTIONS = {
   pattern: [['none', 'None'], ['web', 'Spider web']],
   maskEyes: [['none', 'Normal eyes'], ['spider', 'Spider lenses'], ['bat', 'Bat slits']],
   prop:    [['none', 'None'], ['laptop', 'Laptop']],
-  personality: [['buddy', 'Easygoing'], ['joker', 'Joker (cackles, cards)'], ['batman', 'Dark knight (broods, vanishes, bats)'], ['spider', 'Spider (web, upside-down, spider-sense)'], ['claude', 'Thinker (✻, codes)'], ['cloud', 'Cloud (floats, rain, rainbows)'], ['rocker', 'Rocker (✌, head-bangs)'], ['doom', 'Masked villain (beat-nods, mic, metal clanks)']],
+  personality: [['buddy', 'Easygoing'], ['joker', 'Joker (cackles, cards)'], ['batman', 'Dark knight (broods, vanishes, bats)'], ['spider', 'Spider (web, upside-down, spider-sense)'], ['claude', 'Thinker (✻, codes)'], ['cloud', 'Cloud (floats, rain, rainbows)'], ['rocker', 'Rocker (✌, head-bangs)'], ['doom', 'Masked villain (beat-nods, mic, metal clanks)'], ['mahdi', 'Deadpan (side-eye, ink, turns his back)']],
   brows:   [['none', 'None'], ['soft', 'Soft'], ['straight', 'Straight'], ['thick', 'Thick'], ['angry', 'Angry'], ['worried', 'Worried']],
   hair:    [['none', 'None'], ['short', 'Short'], ['afro', 'Afro'], ['buns', 'Space buns'], ['spiky', 'Spiky'], ['long', 'Long'], ['slick', 'Slicked back']],
   hat:     [['none', 'None'], ['cap', 'Cap'], ['backcap', 'Backwards cap'], ['beanie', 'Beanie'], ['bucket', 'Bucket hat'], ['bandana', 'Bandana'], ['cowl', 'Bat cowl'], ['batears', 'Bat ears'], ['tophat', 'Top hat'], ['crown', 'Crown']],
@@ -43,6 +43,7 @@ export const PRESETS = [
   { id: 'flag-bandana', name: 'Flag Bandana', preset: true, drawn: 'bandana', top: 0.52, spec: { personality: 'rocker' } },
   { id: 'joker', name: 'Joker', preset: true, drawn: 'joker', top: 0.5, spec: { personality: 'joker' } },
   { id: 'batman', name: 'Batman', preset: true, drawn: 'batman', top: 0.5, spec: { personality: 'batman' } },
+  { id: 'mahdi', name: 'Mahdi', preset: true, drawn: 'mahdi', top: 0.5, spec: { personality: 'mahdi' } },
   { id: 'spider', name: 'Spider-Man', preset: true, drawn: 'spider', top: 0.42, spec: { personality: 'spider' } },
   // real 3D model head (see model.js), from the user's Batman 2006 STL files
   { id: 'batman3d', name: 'Batman 3D', preset: true, model: 'batman3d', top: 0.44, scale: 1.4, spec: { personality: 'batman' } },

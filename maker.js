@@ -187,9 +187,9 @@ addEventListener('paste', e => {
   if (item) { showTab('create'); useImage(item.getAsFile()) }
 })
 
-// ---------- the AI helper switch ----------
+// ---------- the AI helper switch (local model, Alt+Q only; Claude's Alt+A is always on) ----------
 const aiIn = $('#ai')
-const showAi = on => { aiIn.checked = !!on; $('#aiState').textContent = on ? 'On: Alt+Q to snip and ask' : 'Off: nothing running' }
+const showAi = on => { aiIn.checked = !!on; $('#aiState').textContent = on ? 'On: Alt+Q to snip and ask' : 'Off: local model not running' }
 aiIn.addEventListener('change', async () => showAi(await window.buddy.ai.set(aiIn.checked)))
 window.buddy.ai.onChange(showAi)
 showAi(await window.buddy.ai.get())

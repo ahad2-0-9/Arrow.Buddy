@@ -1,0 +1,175 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Arrow Buddy</title>
+<style>
+  html, body { margin: 0; height: 100%; background: transparent; overflow: hidden; }
+  canvas { width: 100%; height: 100%; display: block; opacity: 0; transform: scale(.7);
+    transition: opacity .4s ease, transform .7s cubic-bezier(.2, 1.3, .4, 1); }
+  body.open canvas { opacity: 1; transform: none; }
+  @media (prefers-reduced-motion: reduce) { canvas { transition: opacity .2s; transform: none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+// Heat orbs on a 4x4 grid, thermal-camera colours. At rest they hold still. While listening a few neighbouring
+// pairs drift together in slow motion, melt into each other and trade heat (colour), then part again.
+const G = 4, N = G * G, SP = .46, R0 = .155
+const cv = document.getElementById('c')
+const gl = cv.getContext('webgl2', { premultipliedAlpha: true, alpha: true, antialias: false })
+
+const vs = `#version 300 es
+in vec2 p; out vec2 uv;
+void main() { uv = p; gl_Position = vec4(p, 0., 1.); }`
+const fs = `#version 300 es
+precision highp float;
+in vec2 uv; out vec4 o;
+uniform vec3 balls[${N}];     // x, y, radius
+uniform vec3 edge[${N}];      // colour at the orb's rim
+uniform vec3 core[${N}];      // colour of its hot (or cold) spot
+uniform vec2 spot[${N}];      // where the spot sits, in radii from the centre
+uniform float t;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + t) * 43758.5453); }
+void main() {
+  float f = 0., ws = 0.; vec3 c = vec3(0.);
+  for (int i = 0; i < ${N}; i++) {
+    vec2 d = uv - balls[i].xy;
+    float r = balls[i].z, q = r * r / max(dot(d, d), 1e-6), k = q * q;
+    f += k;
+    // inside each orb: a soft blob of the spot colour, offset to one side, fading to the rim colour
+    vec2 sd = d / r - spot[i];
+    vec3 col = mix(edge[i], core[i], exp(-dot(sd, sd) * .85));
+    float w = k;                           // soft weights: colours fade across a merge, heat-map style
+    c += col * w; ws += w;
+  }
+  c /= max(ws, 1e-6);
+  float aa = min(fwidth(f) * 1.2, .2);
+  float a = smoothstep(1. - aa, 1. + aa, f);
+  // thin pale rim where the surface meets the dark, like a print's misregistered edge
+  float rim = (1. - smoothstep(1., 1.35, f)) * a;
+  c = mix(c, vec3(.80, .93, .70), rim * .5);
+  c += (hash(floor(gl_FragCoord.xy)) - .5) * .16;    // risograph grain
+  o = vec4(clamp(c, 0., 1.) * a, a);
+}`
+function sh(type, src) { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(s)); return s }
+const pr = gl.createProgram()
+gl.attachShader(pr, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(pr); gl.useProgram(pr)
+gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW)
+const loc = gl.getAttribLocation(pr, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0)
+const U = n => gl.getUniformLocation(pr, n)
+gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+
+// the reference's thermal palette: temperature 0 (cold) .. 1 (hot) -> [rim colour, spot colour]
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
+const STOPS = [
+  [0.00, hex('#2b3df2'), hex('#a9cdf6')],   // deep blue with a pale-blue glow
+  [0.35, hex('#5560e0'), hex('#1f3be0')],   // blue-violet, deep-blue core
+  [0.62, hex('#e8584a'), hex('#ff7a3c')],   // red-orange
+  [1.00, hex('#ff6a3a'), hex('#ffd83a')],   // orange with a yellow heart
+]
+const mix3 = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k)
+function heat(T) {
+  T = Math.max(0, Math.min(1, T))
+  let i = 0; while (i < STOPS.length - 2 && T > STOPS[i + 1][0]) i++
+  const [t0, e0, c0] = STOPS[i], [t1, e1, c1] = STOPS[i + 1], k = (T - t0) / (t1 - t0)
+  return [mix3(e0, e1, k), mix3(c0, c1, k)]
+}
+
+// grid: cold on the left, hot on the right, with some variety (as in the reference)
+const VARY = [.05, .25, .7, .85, 0, .3, .62, .95, .1, .4, .55, .9, .2, .15, .48, 1]
+const orbs = Array.from({ length: N }, (_, i) => {
+  const gx = i % G, gy = Math.floor(i / G), a = i * 2.39996
+  const hx = (gx - (G - 1) / 2) * SP, hy = ((G - 1) / 2 - gy) * SP
+  return { hx, hy, x: hx, y: hy, T: VARY[i], T0: VARY[i], sx: Math.cos(a) * .35, sy: Math.sin(a) * .35, ph: i * 1.3 }
+})
+const nbrs = i => { const gx = i % G, gy = Math.floor(i / G), out = []
+  for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [1, -1], [-1, 0], [0, -1], [-1, -1], [-1, 1]]) {
+    const x = gx + dx, y = gy + dy; if (x >= 0 && y >= 0 && x < G && y < G) out.push(y * G + x) }
+  return out }
+
+let active = false, level = 0, energy = 0, pairs = [], nextPair = 0, alive = 0
+function resize() { const r = devicePixelRatio || 1; cv.width = innerWidth * r; cv.height = innerHeight * r; gl.viewport(0, 0, cv.width, cv.height) }
+addEventListener('resize', resize); resize()
+
+let last = performance.now()
+function frame(now) {
+  const dt = Math.max(0, Math.min(.05, (now - last) / 1000)); last = Math.max(last, now)
+  energy += (level - energy) * (1 - Math.exp(-dt * 6)); level *= Math.exp(-dt * 2.5)
+  alive += ((active ? 1 : 0) - alive) * (1 - Math.exp(-dt * 2))
+  // listening: start a new slow merge every couple of seconds, at most three at once, never sharing an orb
+  if (active && now > nextPair && pairs.length < 3) {
+    const busy = new Set(pairs.flatMap(p => [p.a, p.b]))
+    const free = orbs.map((_, i) => i).filter(i => !busy.has(i))
+    const a = free[Math.floor(Math.random() * free.length)], opts = a == null ? [] : nbrs(a).filter(j => !busy.has(j))
+    if (opts.length) pairs.push({ a, b: opts[Math.floor(Math.random() * opts.length)], p: 0, dur: 4.5 + Math.random() * 2 })
+    nextPair = now + (1400 + Math.random() * 1600) / (1 + energy)
+  }
+  const pull = new Map()
+  for (const pr of pairs) {
+    pr.p += dt / pr.dur * (active ? 1 : 1.8)          // wrapping up: merges finish a little quicker
+    const k = Math.sin(Math.min(1, pr.p) * Math.PI), e = k * k * (3 - 2 * k)   // in, hold, out: slow-mo
+    const A = orbs[pr.a], B = orbs[pr.b], mx = (A.hx + B.hx) / 2, my = (A.hy + B.hy) / 2
+    pull.set(pr.a, [mx, my, e]); pull.set(pr.b, [mx, my, e])
+    if (e > .55) { const d = (B.T - A.T) * dt * .16 * e; A.T += d; B.T -= d }   // touching: heat flows across
+  }
+  pairs = pairs.filter(p => p.p < 1)
+  const balls = [], E = [], C = [], S = []
+  orbs.forEach((o, i) => {
+    const pl = pull.get(i)
+    let tx = o.hx, ty = o.hy
+    if (pl) { tx += (pl[0] - o.hx) * pl[2] * .72; ty += (pl[1] - o.hy) * pl[2] * .72 }
+    tx += Math.sin(now / 1700 + o.ph) * .012 * alive; ty += Math.cos(now / 1900 + o.ph) * .012 * alive
+    o.x += (tx - o.x) * (1 - Math.exp(-dt * 3)); o.y += (ty - o.y) * (1 - Math.exp(-dt * 3))
+    if (!active && !pl) o.T += (o.T0 - o.T) * dt * .25   // idle: drift back to its own colour
+    const r = R0 * (1 + energy * .08 * alive) * (pl ? 1 + .1 * pl[2] : 1)
+    const [e, c] = heat(o.T)
+    balls.push(o.x, o.y, r); E.push(...e); C.push(...c)
+    S.push(o.sx + Math.sin(now / 2300 + o.ph) * .15 * alive, o.sy + Math.cos(now / 2100 + o.ph) * .15 * alive)
+  })
+  gl.uniform3fv(U('balls'), balls); gl.uniform3fv(U('edge'), E); gl.uniform3fv(U('core'), C); gl.uniform2fv(U('spot'), S)
+  gl.uniform1f(U('t'), (now / 90 | 0) % 97)          // grain shimmers at ~11 fps, like film
+  gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+  requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+
+// Alt+A: a short swoosh that ends in a soft pop (synthesized, about 0.2 s)
+let actx = null
+function popSwoosh() {
+  try {
+    actx = actx || new AudioContext(); const a = actx, t0 = a.currentTime + .01
+    const len = Math.floor(a.sampleRate * .2), nb = a.createBuffer(1, len, a.sampleRate), d = nb.getChannelData(0)
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1
+    const noise = a.createBufferSource(); noise.buffer = nb
+    const bp = a.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2
+    bp.frequency.setValueAtTime(500, t0); bp.frequency.exponentialRampToValueAtTime(3200, t0 + .15)
+    const ng = a.createGain(); ng.gain.setValueAtTime(0, t0); ng.gain.linearRampToValueAtTime(.16, t0 + .09); ng.gain.exponentialRampToValueAtTime(.001, t0 + .17)
+    noise.connect(bp).connect(ng).connect(a.destination); noise.start(t0); noise.stop(t0 + .2)
+    const o = a.createOscillator(), og = a.createGain(), tp = t0 + .13
+    o.type = 'sine'; o.frequency.setValueAtTime(420, tp); o.frequency.exponentialRampToValueAtTime(980, tp + .05)
+    og.gain.setValueAtTime(0, tp); og.gain.linearRampToValueAtTime(.3, tp + .008); og.gain.exponentialRampToValueAtTime(.001, tp + .09)
+    o.connect(og).connect(a.destination); o.start(tp); o.stop(tp + .1)
+  } catch {}
+}
+
+const body = document.body, ask = window.buddy && window.buddy.ask
+if (ask) {
+  ask.onOpen(() => { popSwoosh(); pairs = []; orbs.forEach(o => { o.T = o.T0 }); requestAnimationFrame(() => body.classList.add('open')); setTimeout(() => { active = true; nextPair = 0 }, 350) })
+  ask.onHide(() => { active = false; setTimeout(() => body.classList.remove('open'), 500) })
+  ask.onEar(e => {
+    if (e.t === 'level') level = Math.max(level, Math.min(1, (+e.v || 0) / 45))
+    else if (e.t === 'partial') level = Math.max(level, .4)
+    else if (e.t === 'none') active = false
+  })
+  ask.onStatus(() => { active = true })
+  ask.onDone(() => { active = false })                 // finish the merges, then hold still
+  ask.onError(() => { active = false })
+} else {
+  body.classList.add('open'); active = true            // opened in a browser: preview the listening state
+}
+</script>
+</body>
+</html>

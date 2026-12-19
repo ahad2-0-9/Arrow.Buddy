@@ -5,6 +5,23 @@ contextBridge.exposeInMainWorld('buddy', {
   onCursor: fn => ipcRenderer.on('cursor', (_e, p) => fn(p)),
   onSettings: fn => ipcRenderer.on('settings', (_e, s) => fn(s)),
   onHead: fn => ipcRenderer.on('head', (_e, h) => fn(h)),
+  onMode: fn => ipcRenderer.on('buddy:mode', (_e, m) => fn(m)),   // listen | think | fly | done | oops | null
+  onTalk: fn => ipcRenderer.on('buddy:talk', (_e, on) => fn(on)),  // the voice is playing: flap the mouth
+  ask: {
+    send: t => ipcRenderer.invoke('ask:send', t),
+    stop: () => ipcRenderer.invoke('ask:stop'),
+    onOpen: fn => ipcRenderer.on('ask:open', () => fn()),
+    onHide: fn => ipcRenderer.on('ask:hide', () => fn()),
+    onBackdrop: fn => ipcRenderer.on('ask:backdrop', (_e, url) => fn(url)),   // the screen behind the bar, for the frosted glass
+    onEar: fn => ipcRenderer.on('ask:ear', (_e, d) => fn(d)),
+    onSent: fn => ipcRenderer.on('ask:sent', (_e, t) => fn(t)),
+    typing: () => ipcRenderer.invoke('ask:typing'),
+    listen: () => ipcRenderer.invoke('ask:listen'),
+    onStatus: fn => ipcRenderer.on('ask:status', (_e, t) => fn(t)),
+    onChunk: fn => ipcRenderer.on('ask:chunk', (_e, t) => fn(t)),
+    onDone: fn => ipcRenderer.on('ask:done', (_e, t) => fn(t)),
+    onError: fn => ipcRenderer.on('ask:error', (_e, t) => fn(t)),
+  },
   log: msg => ipcRenderer.send('log', String(msg)),
   size: {
     get: () => ipcRenderer.invoke('size:get'),

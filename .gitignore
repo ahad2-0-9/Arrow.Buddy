@@ -7,3 +7,10 @@ _*
 # test recordings and screenshots
 *.mp3
 running.png
+
+# Rust build output
+hands/target/
+
+# built on first use from ears/ears.cs
+ears/ears.exe
+whisper/

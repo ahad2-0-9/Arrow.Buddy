@@ -3,6 +3,7 @@
 import { createAvatar } from './vendor/avatar-web.js'
 import { createDrawnHead } from './drawn.js'
 import { createModelHead } from './model.js'
+import { initGadgets, flyStart, flyEnd, finish } from './gadgets.js'
 import './snip.js'                // Alt+Q snip & ask lives in this same overlay
 let snipActive = false
 addEventListener('buddy-snip', e => { snipActive = e.detail })
@@ -21,7 +22,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v))
 const q = v => v.toFixed(2)
 
 const headEl = document.getElementById('head')
-let hs = 18, baseHs = 18, headScale = 1, paused = false, avatar = null
+let hs = 18, baseHs = 18, headScale = 1, paused = false, avatar = null, talking = false
 
 // ---------- cursor (fed by the main process) ----------
 const ptr = { x: 0, y: 0, here: false, seen: false, work: null }
@@ -58,6 +59,13 @@ function mount() {
                        : createAvatar('#avatar', { character, state: mood, size: hs * R, ariaLabel: 'Arrow Buddy' })
   }
   catch (e) { window.buddy.log('head failed: ' + e.message) }
+  applyTalk()
+}
+// heads with a drawn mouth flap it; the others (3D, sprite) get a small speaking bob instead
+function applyTalk() {
+  const flaps = !!avatar?.setTalk
+  if (flaps) avatar.setTalk(talking)
+  headEl.classList.toggle('talking', talking && !flaps)
 }
 
 // ---------- placement: below-right of the cursor, flipping above / left near the taskbar & edges ----------
@@ -126,18 +134,31 @@ const KINDS = {
   wstar: { ch: '★', color: ['#ffffff', '#ff4d5e', '#4d7dff'], size: 0.42, life: 1.2, vx: [-45, 45], vy: [-45, -10], spin: true },
   mic:   { ch: '🎤', color: '#fff', size: 0.55, life: 1.4, vx: [-12, 12], vy: [-30, -20], pop: true },
   clank: { ch: ['CLANK', 'TINK', 'KLANG'], color: ['#dfe4ea', '#aeb5be'], size: 0.36, life: 0.9, vx: [-30, 30], vy: [-40, -26], pop: true, bold: true },
+  // Mahdi's ink set: black print shapes with a white edge, same as his art (no colour, no emoji)
+  inkheart: { ch: '♥', color: '#111114', ink: true, size: 0.5, life: 1.5, vx: [-26, 26], vy: [-36, -22], wobble: 3, pop: true },
+  inkbit:   { ch: ['■', '▲', '◆'], color: '#111114', ink: true, size: 0.28, life: 0.9, vx: [-45, 45], vy: [-45, 5], spin: true },
+  inksplat: { ch: ['■', '▲', '◆', '▪'], color: '#111114', ink: true, size: 0.3, life: 1.0, vx: [-85, 85], vy: [-60, -20], spin: true, fall: 170 },
+  inknote:  { ch: ['♪', '♫'], color: '#111114', ink: true, size: 0.55, life: 1.6, vx: [-14, 14], vy: [-26, -18], wobble: 8 },
+  inkz:     { ch: 'Z', color: '#111114', ink: true, bold: true, size: 0.5, life: 2.2, vx: [6, 14], vy: [-18, -12], wobble: 5, grow: 0.8 },
+  inkexcl:  { ch: '!', color: '#111114', ink: true, bold: true, size: 0.75, life: 0.8, vx: [0, 0], vy: [-14, -14], pop: true },
+  inkq:     { ch: '?', color: '#111114', ink: true, bold: true, size: 0.6, life: 1.3, vx: [-6, 6], vy: [-18, -12], pop: true },
+  inkstar:  { ch: '✕', color: '#111114', ink: true, size: 0.34, life: 1.9, orbit: true },
+  inkdrop:  { ch: '▼', color: '#111114', ink: true, size: 0.3, life: 0.8, vx: [10, 22], vy: [-20, -8], fall: 90 },
+  dots:     { ch: '...', color: '#111114', ink: true, bold: true, size: 0.5, life: 1.5, vx: [0, 0], vy: [-12, -12], pop: true },
+  inkdash:  { ch: '—', color: '#111114', ink: true, size: 0.55, life: 0.45, vx: [-20, 20], vy: [-6, 6] },
   steel: { ch: '✦', color: ['#ffffff', '#cfd5dc', '#9aa1aa'], size: 0.42, life: 0.7, vx: [-80, 80], vy: [-70, 10], spin: true, fall: 120 },
   beat:  { ch: ['♪', '♫'], color: ['#dfe4ea', '#ffd84d'], size: 0.55, life: 1.6, vx: [-14, 14], vy: [-26, -18], wobble: 10 },
 }
 const rnd = ([a, b]) => a + Math.random() * (b - a)
 const pick = v => Array.isArray(v) ? v[Math.floor(Math.random() * v.length)] : v
 function emit(kind, n = 1) {
-  const k = KINDS[kind]
+  const k = KINDS[(pers.swap && pers.swap[kind]) || kind]   // a character can redraw the shared effects in its own style
   for (let i = 0; i < n; i++) {
     if (parts.length > 40) parts.shift().el.remove()
     const el = document.createElement('span')
     el.className = 'p'; el.textContent = pick(k.ch); el.style.color = pick(k.color)
     if (k.bold) el.style.fontFamily = 'ui-rounded, "Segoe UI", system-ui, sans-serif'
+    if (k.ink) { el.style.fontWeight = '900'; el.style.textShadow = '0 0 1px #fff, 2px 0 #fff, -2px 0 #fff, 0 2px #fff, 0 -2px #fff' }
     fx.append(el)
     const side = k.side ? (i % 2 ? 1 : -1) : 0
     parts.push({
@@ -225,6 +246,33 @@ const lookAtCursor = () => [clamp(-Math.sign(ox) * 0.7, -1, 1), clamp(-Math.sign
 const side = () => (Math.random() < 0.5 ? -1 : 1)
 const PERSONALITIES = {
   buddy: {},
+  mahdi: {
+    // deadpan and unbothered: side-eyes you, sighs, turns his back. Affection is rare, small and smug.
+    swap: { heart: 'inkheart', spark: 'inkbit', note: 'inknote', z: 'inkz', excl: 'inkexcl', star: 'inkstar', sweat: 'inkdrop', sense: 'inkexcl' },
+    circle: now => {                       // a slow turnaround (front, side, back), then a smug little ink heart
+      act(now, 'suspicious', 1500, { gesture: 'spin' })
+      pending = { at: now + 1350, run: t => act(t, 'proud', 1500, { burst: ['inkheart', 2] }) }
+    },
+    shake: now => {
+      act(now, 'angry', 1400, { burst: ['inksplat', 6] }); fxs.jitterUntil = now + 260
+      pending = { at: now + 1400, run: t => act(t, 'drowsy', 1500, { burst: ['dots', 1] }) }   // ...whatever
+    },
+    stop: now => {
+      act(now, 'surprised', 550, { burst: ['inkexcl', 1] })
+      pending = { at: now + 550, run: t => act(t, 'suspicious', 1300, { look: lookAtCursor() }) }
+    },
+    fast: now => Math.random() < 0.2 && emit('inkdash'),
+    wake: now => act(now, 'waking', 900, { burst: ['dots', 1] }),
+    fidget: now => {
+      const r = Math.random()
+      if (r < 0.28) act(now, 'suspicious', 2200, { look: lookAtCursor() })                 // side-eye
+      else if (r < 0.46) act(now, 'curious', 1900, { look: [side(), 0] })                  // looks away: his side profile
+      else if (r < 0.62) act(now, 'drowsy', 1800, { burst: ['dots', 1] })                  // unimpressed sigh
+      else if (r < 0.74) act(now, 'humming', 2600)
+      else if (r < 0.86) act(now, 'confused', 1500, { burst: ['inkq', 1] })
+      else act(now, 'proud', 1400, { burst: ['inkheart', 1] })
+    },
+  },
   joker: {
     // laughs at everything, throws playing cards, cackles maniacally when shaken
     shake: now => { act(now, 'laughing', 2200, { burst: ['ha', 4] }); fxs.jitterUntil = now + 1800; emit('card', 4) },
@@ -328,7 +376,8 @@ const PERSONALITIES = {
   },
 }
 let pers = PERSONALITIES.buddy
-const setPersonality = name => { pers = PERSONALITIES[name] || PERSONALITIES.buddy; bobAmp = (pers.bob || 0) * 0.07 }
+let persName = 'buddy'
+const setPersonality = name => { persName = PERSONALITIES[name] ? name : 'buddy'; pers = PERSONALITIES[name] || PERSONALITIES.buddy; bobAmp = (pers.bob || 0) * 0.07 }
 
 // gesture tracking
 let lastSignX = 0, reversals = [], lastAng = null, turn = 0, turnT = 0, peak = 0
@@ -457,5 +506,25 @@ function frame(now) {
   } else acc = 0
   requestAnimationFrame(frame)
 }
+// ---------- Claude at work ----------
+// listen/think: perched top center, drawn bigger (re-rendered at the new size, so it stays sharp)
+// fly: jet flame on while it travels; work: rides the cursor; done: happy bounce + thumbs-up; null: back to normal
+// each mascot flies with its own gadget and finishes with its own move (gadgets.js)
+let boost = 1
+function setBoost(k) { if (k === boost) return; boost = k; hs = baseHs * headScale * boost; mount() }
+initGadgets(headEl)
+// talking: flap the mouth while the voice plays (re-applied when the head changes mid-sentence)
+window.buddy.onTalk?.(on => { talking = !!on; applyTalk() })
+window.buddy.onMode(m => {
+  const now = performance.now()
+  // Mahdi's fly-up is his own art turning its back, no gadget
+  if (m === 'fly') { if (persName !== 'mahdi') flyStart(persName); avatar?.setView?.('back') } else { if (persName !== 'mahdi') flyEnd(persName); avatar?.setView?.(null) }
+  if (m === 'listen') { setBoost(2); act(now, 'curious', 1400, { gesture: 'bounce' }) }
+  else if (m === 'think') act(now, 'curious', 4000, {})
+  else if (m === 'done') { act(now, 'happy', 1500, { gesture: 'bounce' }); finish(persName) }
+  else if (m === 'oops') { act(now, 'sad', 1400, {}); fxs.jitterUntil = now + 450 }
+  else if (m === null) setBoost(1)
+})
+
 mount()
 requestAnimationFrame(frame)

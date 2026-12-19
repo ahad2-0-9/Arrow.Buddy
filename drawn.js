@@ -39,6 +39,12 @@ const MOODS = {
 const P = (d, fill, extra = '') => `<path d="${d}" fill="${fill}" stroke="${INK}" stroke-width="4" stroke-linejoin="round" stroke-linecap="round" ${extra}/>`
 const L = (d, color = INK, w = 4, extra = '') => `<path d="${d}" fill="none" stroke="${color}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${extra}/>`
 const mirror = s => `<g transform="scale(-1,1)">${s}</g>`
+// mahdi: art drawn in its source pixels, head centred on (367,460)
+const MG = s => `<g transform="scale(0.45) translate(-367,-460)">${s}</g>`
+const MHAIR = f => `<path d="M175,440 L263,265 L367,322 L472,265 L560,440 L520,612 L215,612 Z" fill="${INK}" filter="url(#${f})"/>`
+const MEAR = `<path d="M206,452 L176,490 L214,556 L242,556 L242,462 Z" fill="#fff" stroke="${INK}" stroke-width="9" stroke-linejoin="miter"/>` +
+  `<path d="M194,488 L206,474 L220,474 M210,486 L216,498" fill="none" stroke="${INK}" stroke-width="8"/>`
+let filterSeq = 0
 
 /** classic cartoon eyes at ±x,y; pupils shift a little with the gaze (feature layer already moves) */
 function cartoonEyes(e, { x = 24, y = -6, r = 9, white = false, color = INK } = {}) {
@@ -57,6 +63,78 @@ function cartoonEyes(e, { x = 24, y = -6, r = 9, white = false, color = INK } = 
 // =====================================================================
 // the characters
 // =====================================================================
+
+// ---------- Mahdi's faces: deadpan, angular, all ink ----------
+// He never grins wide or gapes: joy is a smug squint, shock is pinprick pupils, anger is a lower lid.
+// lid: how far the upper lid band comes down (0 open .. 40 nearly shut), slant: + drops the inner corner (glare),
+// - drops the outer corner (sad). pupil: half | dot | big | none. squint: lower-lid bar (smug).
+// bo/bi: brow outer/inner end offsets (negative = up). r: overrides for the right side (asymmetry).
+const MF = {
+  idle:      { lid: 16, slant: 2,  pupil: 'half', bo: 0,   bi: 0,   mouth: 'smirk' },
+  happy:     { lid: 14, slant: 0,  pupil: 'half', squint: 1, bo: -8, bi: -14, mouth: 'smug' },
+  proud:     { lid: 20, slant: 0,  pupil: 'half', squint: 1, bo: -4, bi: -8, mouth: 'smug' },
+  playful:   { lid: 12, slant: -2, pupil: 'half', squint: 1, bo: -10, bi: -16, mouth: 'smug', r: { bo: 2, bi: 4 } },
+  excited:   { lid: 4,  slant: 0,  pupil: 'big',  bo: -14, bi: -24, mouth: 'open' },
+  laughing:  { closed: 'up',                      bo: -12, bi: -20, mouth: 'open' },
+  humming:   { lid: 24, slant: 0,  pupil: 'half', bo: -4,  bi: -6,  mouth: 'hum' },
+  curious:   { lid: 10, slant: 0,  pupil: 'half', bo: -2,  bi: -4,  mouth: 'flat', r: { bo: -18, bi: -26, lid: 4 } },
+  suspicious:{ lid: 26, slant: 8,  pupil: 'half', bo: 4,   bi: 8,   mouth: 'smirk' },
+  angry:     { lid: 22, slant: 14, pupil: 'half', bo: 2,   bi: 14,  mouth: 'tight' },
+  surprised: { lid: 0,  slant: 0,  pupil: 'dot',  bo: -20, bi: -30, mouth: 'o' },
+  waking:    { lid: 6,  slant: 0,  pupil: 'dot',  bo: -14, bi: -20, mouth: 'flat' },
+  dragging:  { lid: 2,  slant: 0,  pupil: 'dot',  bo: -16, bi: -24, mouth: 'o' },
+  scared:    { lid: 0,  slant: -4, pupil: 'dot',  bo: -8,  bi: -34, mouth: 'zig' },
+  confused:  { lid: 12, slant: 0,  pupil: 'half', bo: 0,   bi: 4,   mouth: 'zig', r: { bo: -16, bi: -24, lid: 4 } },
+  sad:       { lid: 20, slant: -8, pupil: 'half', bo: 6,   bi: -22, mouth: 'down' },
+  shy:       { lid: 22, slant: -2, pupil: 'half', bo: -4,  bi: -12, mouth: 'flat', blush: 1 },
+  drowsy:    { lid: 32, slant: -2, pupil: 'half', bo: 4,   bi: 2,   mouth: 'flat' },
+  sleeping:  { closed: 'flat',                    bo: 4,   bi: 4,   mouth: 'flat' },
+}
+const MMOUTH = {
+  smirk: 'M330,601 L346,582 L390,582',
+  smug:  'M332,592 L372,592 L394,574',
+  flat:  'M338,588 L396,588',
+  tight: 'M340,592 L356,584 L378,584 L394,592',
+  down:  'M336,600 L352,588 L384,588 L398,600',
+  zig:   'M332,592 L346,582 L360,594 L374,582 L388,594 L400,586',
+  hum:   null, open: null, o: null,
+}
+function mahdiEye(f, blink) {
+  const lx = y => 255 + 17 * (y - 497) / 53, rx = y => 358 - 12 * (y - 497) / 53
+  let s = '<path d="M255,497 L358,497 L346,550 L272,550 Z" fill="#fff" stroke="' + INK + '" stroke-width="9" stroke-linejoin="miter"/>'
+  const closed = blink ? 'flat' : f.closed
+  if (closed === 'up') return s + '<path d="M274,536 L306,514 L340,536" fill="none" stroke="' + INK + '" stroke-width="10" stroke-linejoin="miter"/>'
+  if (closed) return s + '<path d="M258,500 L356,500 L350,526 L266,526 Z" fill="' + INK + '"/>'
+  const yo = 497 + f.lid - f.slant / 2, yi = 497 + f.lid + f.slant / 2          // outer (left) and inner (right) lid edge
+  const lidBot = Math.max(yo, yi)
+  if (f.lid > 0) s += '<path d="M255,497 L358,497 L' + rx(yi).toFixed(1) + ',' + yi + ' L' + lx(yo).toFixed(1) + ',' + yo + ' Z" fill="' + INK + '"/>'
+  const top = Math.max(497, (yo + yi) / 2)
+  if (f.pupil === 'half') s += '<path d="M295,' + top + ' L321,' + top + ' L319,' + Math.min(top + 17, 544) + ' L297,' + Math.min(top + 17, 544) + ' Z" fill="' + INK + '"/>'
+  if (f.pupil === 'big') s += '<rect x="293" y="' + Math.max(top + 2, 508) + '" width="28" height="28" fill="' + INK + '"/>'
+  if (f.pupil === 'dot') s += '<rect x="302" y="517" width="12" height="12" fill="' + INK + '"/>'
+  if (f.squint) s += '<path d="M268,550 L350,550 L344,538 L276,540 Z" fill="' + INK + '"/>'
+  if (lidBot > 540) s += ''
+  return s
+}
+function mahdiBrow(f) {
+  const o = 434 + f.bo, i = 468 + f.bi
+  return '<path d="M292,' + (o + 4) + ' L304,' + (o - 4) + ' L356,' + (i - 6) + ' L346,' + (i + 6) + ' Z" fill="' + INK + '"/>'
+}
+function mahdiFace(e, mood) {
+  const base = MF[mood] || MF.idle, blink = e.eye === 'closed' && !base.closed
+  const R = { ...base, ...(base.r || {}) }
+  const side = f => mahdiBrow(f) + mahdiEye(f, blink)
+  let m
+  const mk = e.talk || base.mouth          // while he speaks, the talk frame wins over the mood's mouth
+  const mp = MMOUTH[mk]
+  if (mp) m = '<path d="' + mp + '" fill="none" stroke="' + INK + '" stroke-width="10" stroke-linejoin="miter"/>'
+  else if (mk === 'open') m = '<path d="M336,580 L396,580 L384,604 L350,604 Z" fill="' + INK + '"/>'
+  else if (mk === 'hum') m = '<rect x="358" y="582" width="16" height="12" fill="' + INK + '"/>'
+  else m = '<path d="M356,578 L380,578 L384,604 L352,604 Z" fill="' + INK + '"/>'      // o: small square shock
+  const blush = base.blush ? '<path d="M262,566 L272,556 M276,566 L286,556 M290,566 L300,556" stroke="' + INK + '" stroke-width="5"/>' : ''
+  return MG(side(base) + blush + '<g transform="translate(734,0) scale(-1,1)">' + side(R) + blush + '</g>' + m)
+}
+
 const CHARACTERS = {
   // ---------------------------------------------------------------- Joker
   joker: {
@@ -124,6 +202,39 @@ const CHARACTERS = {
       return eye + mirror(eye) + ridge + mirror(ridge) + m
     },
     front: () => '',
+  },
+
+  // ---------------------------------------------------------------- Mahdi (ink-print head, by mahdi)
+  // traced from a three-view turnaround: front, side, back. Drawn in the art's own pixel space
+  // (head centred on 367,460) and scaled into the box; black fills get a worn print texture.
+  mahdi: {
+    talk: ['open', 'o', 'hum', 'open', 'flat'],   // his own blocky ink mouths, cartoon-style flaps
+    top: 0.5, hiddenEyes: false,
+    defs: id => `<filter id="${id}" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.07 0.22" numOctaves="4" seed="7" result="n"/>
+        <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  16 0 0 0 -11.6" result="m"/>
+        <feFlood flood-color="#ffffff" result="w"/>
+        <feComposite in="w" in2="m" operator="in" result="s"/>
+        <feComposite in="s" in2="SourceAlpha" operator="in" result="sc"/>
+        <feMerge><feMergeNode in="SourceGraphic"/><feMergeNode in="sc"/></feMerge></filter>`,
+    back: f => MG(MHAIR(f) + MEAR + `<g transform="translate(734,0) scale(-1,1)">${MEAR}</g>`),
+    face: () => MG(`<path d="M240,400 L240,590 L321,655 L413,655 L496,590 L496,400 Z" fill="#fff" stroke="${INK}" stroke-width="9" stroke-linejoin="miter"/>`),
+    features: (e, mood) => mahdiFace(e, mood),
+    // the fringe sits over the face's top edge
+    front: f => MG(`<path d="M175,440 L263,265 L367,322 L472,265 L560,440 L520,450 L496,470 L462,420 L367,396 L272,418 L240,462 L214,450 Z" fill="${INK}" filter="url(#${f})"/>`),
+    views: {
+      side: f => MG(
+        `<path d="M240,492 L320,478 L415,452 L442,478 L372,556 L345,612 L305,655 L240,655 Z" fill="#fff" stroke="${INK}" stroke-width="9" stroke-linejoin="miter"/>` +
+        `<path d="M155,378 L430,265 L592,420 L525,612 L338,612 L372,556 L442,478 L415,452 L320,478 L145,497 L196,440 Z" fill="${INK}" filter="url(#${f})"/>` +
+        `<path d="M236,497 L320,497 L300,550 L245,550 Z" fill="#fff" stroke="${INK}" stroke-width="9" stroke-linejoin="miter"/>` +
+        `<path d="M244,512 Q270,500 296,512" fill="none" stroke="${INK}" stroke-width="9"/>` +
+        `<path d="M384,492 L398,478 L414,492" fill="none" stroke="${INK}" stroke-width="8"/>` +
+        `<path d="M240,578 L258,578 M358,556 L386,556" stroke="${INK}" stroke-width="9"/>`),
+      back: f => MG(
+        MEAR + `<g transform="translate(734,0) scale(-1,1)">${MEAR}</g>` +
+        `<path d="M290,612 L322,655 L413,655 L445,612" fill="none" stroke="${INK}" stroke-width="9" stroke-linejoin="miter"/>` +
+        MHAIR(f)),
+    },
   },
 
   // ---------------------------------------------------------------- Spider-Man
@@ -221,10 +332,22 @@ export function createDrawnHead(target, { kind, size = 120, state = 'idle' } = {
   wrap.className = 'bs-avatar drawn-head'
   wrap.style.cssText = `display:block;width:${size}px;height:${size}px;transform-origin:50% 55%;will-change:transform`
   wrap.innerHTML = `<svg xmlns="${NS}" viewBox="-100 -100 200 200" width="${size}" height="${size}" style="overflow:visible">
-      <g class="b"></g><g class="f"></g><g class="x"></g><g class="t"></g></svg>`
+      <defs></defs><g class="b"></g><g class="f"></g><g class="x"></g><g class="t"></g><g class="v"></g></svg>`
   host.append(wrap)
-  const [gb, gf, gx, gt] = ['b', 'f', 'x', 't'].map(c => wrap.querySelector('g.' + c))
-  gb.innerHTML = ch.back(); gf.innerHTML = ch.face(); gt.innerHTML = ch.front()
+  const [gb, gf, gx, gt, gv] = ['b', 'f', 'x', 't', 'v'].map(c => wrap.querySelector('g.' + c))
+  const fid = 'ink' + (++filterSeq)
+  if (ch.defs) wrap.querySelector('defs').innerHTML = ch.defs(fid)
+  gb.innerHTML = ch.back(fid); gf.innerHTML = ch.face(fid); gt.innerHTML = ch.front(fid)
+  // turnaround views (front · side · back): shown when moving fast sideways, flying away, or spinning
+  let view = 'front', forcedView = null
+  function showView(v, flip) {
+    const key = v + (flip ? '-' : '')
+    if (key === view) return
+    view = key
+    const front = v === 'front'
+    for (const g of [gb, gf, gx, gt]) g.style.display = front ? '' : 'none'
+    gv.innerHTML = front ? '' : `<g transform="scale(${flip ? -1 : 1},1)">${ch.views[v](fid)}</g>`
+  }
 
   let mood = MOODS[state] ? state : 'idle', blinkUntil = 0, nextBlink = performance.now() + 1500 + Math.random() * 2500
   let look = [0, 0], tgt = [0, 0], lastKey = ''
@@ -233,8 +356,18 @@ export function createDrawnHead(target, { kind, size = 120, state = 'idle' } = {
   const shineRect = ch.shine ? gt.querySelector('rect.sh') : null
   let shineAt = -1e9, nextShine = performance.now() + 2500
 
+  // talking: flap between 2-3 mouth shapes like a cartoon (not real lip-sync), with the odd closed beat
+  let talkOn = false, talkMouth = null, nextTalk = 0
   function expression(now) {
     const e = { ...(MOODS[mood] || MOODS.idle) }
+    if (talkOn) {
+      if (now > nextTalk) {
+        const opts = (ch.talk || ['o', 'laugh', 'flat', 'o']).filter(x => x !== talkMouth)
+        talkMouth = opts[Math.floor(Math.random() * opts.length)]
+        nextTalk = now + (talkMouth === 'flat' || talkMouth === 'hum' ? 70 : 110) + Math.random() * 90
+      }
+      e.mouth = e.talk = talkMouth
+    }
     if (now < blinkUntil && e.eye !== 'closed' && !ch.hiddenEyes) e.eye = 'closed'
     return e
   }
@@ -242,8 +375,8 @@ export function createDrawnHead(target, { kind, size = 120, state = 'idle' } = {
     if (dead) return
     // blink
     if (now > nextBlink) { blinkUntil = now + 130; nextBlink = now + 2200 + Math.random() * 3400; if (Math.random() < 0.2) nextBlink = now + 320 }
-    const e = expression(now), key = e.eye + e.brow + e.mouth
-    if (key !== lastKey) { gx.innerHTML = ch.features(e); lastKey = key }
+    const e = expression(now), key = mood + e.eye + e.brow + e.mouth
+    if (key !== lastKey) { gx.innerHTML = ch.features(e, mood); lastKey = key }
     // gaze → layered parallax + a slight turn
     look[0] += (tgt[0] - look[0]) * 0.12; look[1] += (tgt[1] - look[1]) * 0.12
     const [lx, ly] = look
@@ -258,7 +391,21 @@ export function createDrawnHead(target, { kind, size = 120, state = 'idle' } = {
       if (u >= 1) { gestures.splice(i, 1); continue }
       if (g.kind === 'nod') ty += Math.sin(u * Math.PI * 2 * g.turns) * size * 0.06 * (1 - u)
       if (g.kind === 'bounce') { const b = Math.sin(u * Math.PI); ty -= b * size * 0.12; sy *= 1 + b * 0.06; sx *= 1 - b * 0.04 }
-      if (g.kind === 'spin') sx *= Math.cos(u * Math.PI * 2 * g.turns)
+      if (g.kind === 'spin') {
+        if (ch.views) g.ang = (u * 4 * g.turns) % 4        // steps through the drawn turnaround, no squash
+        else sx *= Math.cos(u * Math.PI * 2 * g.turns)
+      }
+    }
+    if (ch.views) {
+      const sp = gestures.find(g => g.kind === 'spin' && g.ang !== undefined)
+      if (sp) { const q = Math.floor(sp.ang + 0.5) % 4; showView(['front', 'side', 'back', 'side'][q], q === 3) }
+      else if (forcedView) showView(forcedView, false)
+      else {
+        // side profile while moving fast sideways (the art faces left; mirror it to face right)
+        const side = view.startsWith('side') ? Math.abs(lx) > 0.45 : Math.abs(lx) > 0.7
+        showView(side ? 'side' : 'front', lx > 0)
+      }
+      if (view !== 'front') gv.setAttribute('transform', `translate(${(lx * 3).toFixed(2)},0)`)
     }
     wrap.style.transform = `translateY(${ty.toFixed(2)}px) rotate(${rot.toFixed(2)}deg) scale(${sx.toFixed(3)},${sy.toFixed(3)})`
     // metal gleam: a light band sweeps across now and then (and on demand via shine())
@@ -274,9 +421,13 @@ export function createDrawnHead(target, { kind, size = 120, state = 'idle' } = {
   return {
     setState(s) { if (!MOODS[s]) return false; mood = s; return true },
     setLookAt(p) { tgt = p ? [Math.max(-1, Math.min(1, p[0])), Math.max(-1, Math.min(1, p[1]))] : [0, 0] },
-    poke(kind, turns = 1) { gestures.push({ kind, t0: performance.now(), dur: kind === 'spin' ? 650 * turns : kind === 'nod' ? 420 * turns : 420, turns }) },
+    poke(kind, turns = 1) { gestures.push({ kind, t0: performance.now(), dur: kind === 'spin' ? (ch.views ? 1300 : 650) * turns : kind === 'nod' ? 420 * turns : 420, turns }) },
     /** sweep a gleam across a metal head right now */
     shine() { shineAt = performance.now() },
+    /** 'back' | 'side' | null (null = follow motion) — only heads with turnaround views */
+    setView(v) { forcedView = ch.views?.[v] ? v : null },
+    /** mouth flaps while the voice plays */
+    setTalk(on) { talkOn = !!on; if (!on) talkMouth = null },
     setFace() {}, setEmphasis() {}, setMuted() {}, setSettleAfterMs() {}, pause() {}, resume() {},
     getState: () => ({ state: mood, clip: null, paused: false }),
     destroy() { dead = true; cancelAnimationFrame(raf); wrap.remove() },
